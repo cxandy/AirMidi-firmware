@@ -199,7 +199,9 @@ flutter build apk --release       # the Android app (flutter build macos --relea
 
 Needs ESP-IDF v5.5.5 or later in the v5.5 series (`IDF_PATH`, default `~/Developer/esp-idf`), CMake, and `uv` (for
 the pinned clang-format and the Python test tools). Each [release](https://github.com/TTeuber/AirMidi/releases) has
-the update image per board and a zip for a first install over USB (`esptool.py write_flash @flash_args`).
+the update image per board, a zip for a first install over USB (`esptool.py write_flash @flash_args`), and one
+`airmidi-<board>-factory.bin` per board to write at `0x0` with any flasher. `firmware/build.sh` writes that same
+image to `build_<board>/`.
 
 ## License
 
