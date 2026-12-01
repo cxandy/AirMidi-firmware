@@ -36,6 +36,15 @@ extra="${board_defaults:-}${board_defaults:+${EXTRA_DEFAULTS:+;}}${EXTRA_DEFAULT
 if [ -n "$extra" ]; then idf+=(-D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.$target;$extra"); fi
 if [ -n "$PROJECT_VER" ]; then idf+=(-D PROJECT_VER="$PROJECT_VER"); fi
 "${idf[@]}" build
+# One image to flash at 0x0: the app alone will not boot, and a browser flasher (ESP Web Tools) cannot combine
+# the four files itself. Same offsets and settings as flash_args; partitions.csv has the layout.
+rm -f "$dir/airmidi-$board-factory.bin"
+esptool.py --chip $target merge_bin -o "$dir/airmidi-$board-factory.bin" \
+    --flash_mode dio --flash_freq 80m --flash_size 4MB \
+    0x0 "$dir/bootloader/bootloader.bin" \
+    0x8000 "$dir/partition_table/partition-table.bin" \
+    0xf000 "$dir/ota_data_initial.bin" \
+    0x20000 "$dir/airmidi.bin"
 if [ "$1" = flash ]; then
     port=${PORT:-}
     if [ -z "$port" ] && [ $target = esp32s3 ]; then
