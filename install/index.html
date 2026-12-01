@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AirMidi — firmware installer</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #fbfaf8;
+        --fg: #1c1b19;
+        --muted: #6b665e;
+        --card: #ffffff;
+        --line: #e2ded6;
+        --accent: #0f6b5c;
+        --accent-fg: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #141414;
+          --fg: #ece9e4;
+          --muted: #9b958c;
+          --card: #1c1c1c;
+          --line: #2e2d2b;
+          --accent: #4ec9b0;
+          --accent-fg: #0b1512;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main {
+        max-width: 40rem;
+        margin: 0 auto;
+        padding: 3rem 1.25rem 4rem;
+      }
+      h1 {
+        margin: 0 0 0.25rem;
+        font-size: 1.9rem;
+        letter-spacing: -0.02em;
+      }
+      .lead {
+        margin: 0 0 2.25rem;
+        color: var(--muted);
+      }
+      fieldset {
+        margin: 0 0 1.75rem;
+        padding: 0;
+        border: 0;
+      }
+      legend {
+        margin-bottom: 0.6rem;
+        padding: 0;
+        color: var(--muted);
+        font-size: 0.78rem;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+      .boards {
+        display: grid;
+        gap: 0.5rem;
+      }
+      .board {
+        display: flex;
+        gap: 0.75rem;
+        align-items: flex-start;
+        padding: 0.75rem 0.9rem;
+        border: 1px solid var(--line);
+        border-radius: 0.6rem;
+        background: var(--card);
+        cursor: pointer;
+      }
+      .board:hover {
+        border-color: var(--muted);
+      }
+      .board:has(input:checked) {
+        border-color: var(--accent);
+        box-shadow: inset 0 0 0 1px var(--accent);
+      }
+      .board input {
+        margin: 0.25rem 0 0;
+        accent-color: var(--accent);
+      }
+      .board b {
+        display: block;
+        font-weight: 600;
+      }
+      .board small {
+        display: block;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      .install {
+        margin: 0 0 2.25rem;
+      }
+      .primary {
+        padding: 0.7rem 1.3rem;
+        border: 0;
+        border-radius: 0.6rem;
+        background: var(--accent);
+        color: var(--accent-fg);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      esp-web-install-button {
+        display: block;
+      }
+      .notice {
+        margin: 0 0 1.5rem;
+        padding: 0.6rem 0.85rem;
+        border-left: 3px solid var(--accent);
+        background: var(--card);
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .notes {
+        margin: 0;
+        padding-left: 1.1rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .notes li + li {
+        margin-top: 0.35rem;
+      }
+      footer {
+        margin-top: 3rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      a {
+        color: var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>AirMidi</h1>
+      <p class="lead">Install or update the firmware from your browser, over USB.</p>
+
+      <p id="empty" class="notice" hidden>
+        No firmware has been published yet. This page installs the newest release, so it starts working after the
+        first one.
+      </p>
+
+      <fieldset>
+        <legend>Which board?</legend>
+        <div class="boards">
+          <label class="board">
+            <input type="radio" name="board" value="s3direct" checked />
+            <span><b>s3direct</b><small>bare ESP32-S3, TRS on GPIO14/15</small></span>
+          </label>
+          <label class="board">
+            <input type="radio" name="board" value="s3b" />
+            <span><b>s3b</b><small>receiver rev B: the four-button panel</small></span>
+          </label>
+          <label class="board">
+            <input type="radio" name="board" value="s3" />
+            <span><b>s3</b><small>receiver rev A: XIAO ESP32-S3</small></span>
+          </label>
+          <label class="board">
+            <input type="radio" name="board" value="s3kit" />
+            <span><b>s3kit</b><small>ESP32-S3-DevKitC-1 on its own</small></span>
+          </label>
+          <label class="board">
+            <input type="radio" name="board" value="c6" />
+            <span><b>c6</b><small>receiver: XIAO ESP32-C6</small></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="install">
+        <esp-web-install-button id="i-s3direct" manifest="firmware/manifest-s3direct.json" hidden>
+          <button slot="activate" class="primary">Install s3direct</button>
+          <span slot="unsupported">This browser cannot flash a board. Use Chrome, Edge or Firefox on a desktop.</span>
+          <span slot="not-allowed">Open this page over HTTPS.</span>
+        </esp-web-install-button>
+        <esp-web-install-button id="i-s3b" manifest="firmware/manifest-s3b.json" hidden>
+          <button slot="activate" class="primary">Install s3b</button>
+          <span slot="unsupported">This browser cannot flash a board. Use Chrome, Edge or Firefox on a desktop.</span>
+          <span slot="not-allowed">Open this page over HTTPS.</span>
+        </esp-web-install-button>
+        <esp-web-install-button id="i-s3" manifest="firmware/manifest-s3.json" hidden>
+          <button slot="activate" class="primary">Install s3</button>
+          <span slot="unsupported">This browser cannot flash a board. Use Chrome, Edge or Firefox on a desktop.</span>
+          <span slot="not-allowed">Open this page over HTTPS.</span>
+        </esp-web-install-button>
+        <esp-web-install-button id="i-s3kit" manifest="firmware/manifest-s3kit.json" hidden>
+          <button slot="activate" class="primary">Install s3kit</button>
+          <span slot="unsupported">This browser cannot flash a board. Use Chrome, Edge or Firefox on a desktop.</span>
+          <span slot="not-allowed">Open this page over HTTPS.</span>
+        </esp-web-install-button>
+        <esp-web-install-button id="i-c6" manifest="firmware/manifest-c6.json" hidden>
+          <button slot="activate" class="primary">Install c6</button>
+          <span slot="unsupported">This browser cannot flash a board. Use Chrome, Edge or Firefox on a desktop.</span>
+          <span slot="not-allowed">Open this page over HTTPS.</span>
+        </esp-web-install-button>
+      </div>
+
+      <ul class="notes">
+        <li>Flashing writes the whole flash: saved settings, Wi-Fi and BLE pairings are erased.</li>
+        <li>If the browser cannot find the board, hold BOOT while plugging in the USB cable, then let go.</li>
+        <li>The image is signed with the release key, so updates over the network keep working afterwards.</li>
+      </ul>
+
+      <footer>
+        <a href="https://github.com/cxandy/AirMidi-firmware/releases">Releases</a> ·
+        <a href="https://github.com/cxandy/AirMidi-firmware">Source</a> ·
+        <a href="https://github.com/TTeuber/AirMidi/tree/main/docs">Documentation</a>
+      </footer>
+    </main>
+
+    <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+    <script>
+      const buttons = [...document.querySelectorAll("esp-web-install-button")];
+      const show = (board) => buttons.forEach((b) => (b.hidden = b.id !== "i-" + board));
+      document
+        .querySelectorAll('input[name="board"]')
+        .forEach((radio) => radio.addEventListener("change", () => show(radio.value)));
+      show(document.querySelector('input[name="board"]:checked').value);
+
+      // The manifests come from the newest release; before the first one they are 404.
+      fetch("firmware/manifest-s3direct.json", { method: "HEAD" })
+        .then((r) => {
+          if (!r.ok) document.getElementById("empty").hidden = false;
+        })
+        .catch(() => {
+          document.getElementById("empty").hidden = false;
+        });
+    </script>
+  </body>
+</html>
