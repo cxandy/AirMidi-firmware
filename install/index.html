@@ -112,6 +112,10 @@
       esp-web-install-button {
         display: block;
       }
+      /* the element sets display: block on its own host, which beats the UA rule for [hidden] */
+      esp-web-install-button[hidden] {
+        display: none !important;
+      }
       .notice {
         margin: 0 0 1.5rem;
         padding: 0.6rem 0.85rem;
