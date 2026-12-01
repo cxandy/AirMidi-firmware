@@ -51,6 +51,12 @@ jobs:
           cp $b/airmidi.bin out/airmidi-${{ matrix.board }}.bin
           # one image for a browser flasher: write it at 0x0
           cp $b/airmidi-${{ matrix.board }}-factory.bin out/
+          # ESP Web Tools needs a manifest; it is not the OTA manifest.json above. One per board: all but the c6
+          # are the same chip, so a single manifest could not tell them apart.
+          if [ ${{ matrix.target }} = esp32c6 ]; then chip=ESP32-C6; else chip=ESP32-S3; fi
+          cat > out/manifest-${{ matrix.board }}.json <<JSON
+          {"name": "AirMidi ${{ matrix.board }}", "version": "${{ github.ref_name }}", "new_install_prompt_erase": true, "builds": [{"chipFamily": "$chip", "parts": [{"path": "airmidi-${{ matrix.board }}-factory.bin", "offset": 0}]}]}
+          JSON
           # for a first install over USB: esptool.py write_flash @flash_args
           cp $b/bootloader/bootloader.bin $b/partition_table/partition-table.bin $b/ota_data_initial.bin \
              $b/airmidi.bin out/flash/
