@@ -1,1 +1,4 @@
 CONFIG_SECURE_BOOT_SIGNING_KEY="keys/release_signing_key.pem"
+# Boxes built here check this repository for updates: its releases carry the s3direct board, and they are signed
+# with the key above, which upstream's releases are not.
+CONFIG_AIRMIDI_UPDATE_BASE_URL="https://github.com/cxandy/AirMidi-firmware/releases/latest/download"
