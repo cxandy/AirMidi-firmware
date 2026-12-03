@@ -136,6 +136,7 @@ function renderStatus() {
     ["heap", `${Math.round(s.heap / 1024)} kb free`],
   ];
   $("#facts").innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  renderPortal();
 }
 
 function fmtUptime(ms) {
@@ -148,6 +149,45 @@ document.querySelectorAll("#mode a").forEach((a) => (a.onclick = async () => {
   await post("/api/mode", { mode: a.dataset.v });
   poll();
 }));
+
+// ---- setup mode: the portal --------------------------------------------------------------------------------------
+
+const PORTAL_URL = "http://192.168.4.1";
+
+// http:// is not a secure context, so the Clipboard API may be missing: the old way still works.
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    const t = document.createElement("textarea");
+    t.value = text;
+    document.body.appendChild(t);
+    t.select();
+    const ok = (() => { try { return document.execCommand("copy"); } catch (_) { return false; } })();
+    t.remove();
+    return ok;
+  }
+}
+
+// The name follows the box (mDNS announces it whatever the router hands out); the address does not.
+function boxUrl() {
+  return `http://${status.name}.local`;
+}
+
+// Only the access point is a portal: there the page has to say where it is, because the phone was never told.
+function renderPortal() {
+  const on = status.wifi.state === "access point";
+  $("#portal").hidden = !on;
+  if (!on) return;
+  $("#portal-ssid").textContent = status.name;
+  $("#portal-local").textContent = `${status.name}.local`;
+  $("#portal-local").href = boxUrl();
+}
+
+$("#portal-copy").onclick = async () => {
+  $("#portal-msg").textContent = (await copyText(PORTAL_URL)) ? "address copied" : `copy it by hand: ${PORTAL_URL}`;
+};
 
 // ---- play page: a generic control surface over the WebSocket, under the device's own controls ------------------
 
