@@ -62,6 +62,21 @@ that does nothing on the very phone whose browser this page opened in, and each 
 down (play switches the radio off, setup closes it for its own access point, network leaves it for the saved one),
 so the tap only opens the question and the switch sends it.
 
+## Phones
+
+The stylesheet is a 1600-unit canvas, scaled by `--u = 100vw / 1600` with a floor. On a 390px phone that would
+put a text row at 25px high and a glyph 25px across, under a finger. A `@media (max-width: 760px)` block at the
+end of `style.css` is the phone layout: name and activity dot on one header line, the tabs on the next,
+full-width fields 48px high, glyphs 44px, lists 52px, text at 14/18px, and the port meters wrapping instead of
+running off the right. The block only overrides; the rules above it stay the desktop layout, so a desktop
+window, a landscape phone (844px) and a narrow window above 760px keep what they had. The switch is the viewport
+width, not a user-agent test: a narrow desktop window gets the roomy layout too, and a phone asking for the
+desktop site cannot dodge it.
+
+The one script change is on the input a tile creates (`editable()` in `app.js`): no autocapitalise, autocorrect
+or spell check on names and addresses, `inputmode=numeric` for the sysex wait, and a done key on the keyboard.
+None of it is visible behind a desk keyboard.
+
 ## What is tested where
 
 - `lib/captive.c`: 8 Unity tests (`test/test_captive.c`) — the A/ANY answer, the empty answer for any other type,
@@ -71,3 +86,4 @@ so the tap only opens the question and the switch sends it.
   in Network mode, not the portal.
 - The wifi page's scan and try use the phone app's pair of endpoints (`POST /api/wifi/scan`, then a poll of `GET`;
   the same for `/api/wifi/try`). No host test; `web_test.py` runs in Network mode, where the box answers 409.
+- The phone layout has no test: it is CSS, checked in a phone-sized browser window and by hand on a phone.

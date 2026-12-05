@@ -59,11 +59,17 @@ function wide(el, name, value, frac) {
 
 // Click a wide tile to type into it: the value turns accent with an accent caret; enter commits, escape reverts.
 // Clicking away commits too, or moving to the next tile (the wifi page's name -> password) would throw the edit away.
-function editable(el, name, get, commit, secret = false) {
+function editable(el, name, get, commit, secret = false, inputmode = "") {
   el.onclick = () => {
     if (el.querySelector("input")) return;
     const input = document.createElement("input");
     input.type = secret ? "password" : "text";
+    // a phone keyboard: no sentence caps on a network or device name, a number pad for a number, and a done key
+    input.setAttribute("autocapitalize", "none");
+    input.setAttribute("autocorrect", "off");
+    input.setAttribute("spellcheck", "false");
+    input.setAttribute("enterkeyhint", "done");
+    if (inputmode) input.setAttribute("inputmode", inputmode);
     const original = get();
     input.value = original;
     el.querySelector(".t:not(.inv) span:last-child")?.replaceChildren();
@@ -615,7 +621,7 @@ async function saveSetting(key, value) {
 
 editable($("#w-name"), "name", () => settings.name, (v) => saveSetting("name", v));
 editable($("#w-sysex"), "sysex wait", () => String(settings.sysex_timeout_ms),
-  (v) => saveSetting("sysex_timeout_ms", parseInt(v, 10)));
+  (v) => saveSetting("sysex_timeout_ms", parseInt(v, 10)), false, "numeric");
 
 // ---- wifi page ---------------------------------------------------------------------------------------------------
 
