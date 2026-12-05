@@ -83,7 +83,7 @@ class _BoxPageState extends State<BoxPage> {
         phones = await api.call('GET', '/api/phones');
         networks = List<String>.from((await api.call('GET', '/api/wifi'))['networks'] ?? []);
       }
-      if (mounted) setState(() => (status = s, error = null));
+      if (mounted && !closed) setState(() => (status = s, error = null));
     } catch (e) {
       if (mounted && following == null && !changing) setState(() => error = '$e');
     }
@@ -137,6 +137,19 @@ class _BoxPageState extends State<BoxPage> {
     }
   }
 
+  /// Whether the switches after [patch] leave neither Bluetooth nor the home network: the app's own link is gone
+  /// then, and Setup is the only way back without the panel.
+  bool _noLinkAfter(Map<String, bool> patch) {
+    final links = status?['links'] as Map? ?? {};
+    bool after(String key) => patch.containsKey(key) ? patch[key]! : links[key] == true;
+    return !after('setup') && !after('ble') && !after('network');
+  }
+
+  Future<void> _giveUp(String error) async {
+    await _close();
+    if (mounted) setState(() => (following = null, this.error = error));
+  }
+
   /// One radio switch, saved on its own. The box answers before it restarts or leaves this link, so a lost answer
   /// means nothing: look for it on the other transport.
   Future<void> _setLink(String key, bool on, {required bool toWifi}) async {
@@ -147,6 +160,11 @@ class _BoxPageState extends State<BoxPage> {
       return;
     } catch (_) {
       // no answer: the save may still have happened, and the box may be restarting
+    }
+    if (_noLinkAfter({key: on})) {
+      await _giveUp('Bluetooth and Wi-Fi are off now: this app cannot reach the box. Open Setup from the panel, '
+          "or hold the box's button for 8 s.");
+      return;
     }
     await _afterChange(toWifi: toWifi);
   }
@@ -160,6 +178,11 @@ class _BoxPageState extends State<BoxPage> {
       setState(() => error = '$e');
       return;
     } catch (_) {}
+    if (!on && _noLinkAfter({'setup': false})) {
+      await _giveUp('Setup is closed with Bluetooth and Wi-Fi off: this app cannot reach the box. Open Setup '
+          "from the panel, or hold the box's button for 8 s.");
+      return;
+    }
     await _afterChange(toWifi: toWifi);
   }
 
