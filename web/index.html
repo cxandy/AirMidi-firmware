@@ -24,7 +24,7 @@
     <div id="portal" class="portal" hidden>
       <div class="portal-text">
         <p class="label">setup: the box's own wi-fi</p>
-        <p class="small note">this network has no internet, and exists only while the box is in setup mode. open the
+        <p class="small note">this network has no internet, and exists only while setup is on. open the
           address below from a phone that joined it.</p>
         <div class="portal-url">
           <a class="value" href="http://192.168.4.1/">192.168.4.1</a>
@@ -38,13 +38,15 @@
     <div class="row">
       <div id="t-batt" class="tile" data-hue="fir"></div>
       <div id="t-signal" class="tile" data-hue="slate"></div>
-      <div class="picker" id="mode" data-hue="heather">
-        <div class="options"><a data-v="play">play</a><a data-v="network">network</a><a data-v="setup">setup</a></div>
-        <div class="label name">mode</div>
+      <div class="links" id="links">
+        <div class="toggle" id="t-ble" data-hue="slate"><a class="box"></a><span class="label">bluetooth</span></div>
+        <div class="toggle" id="t-network" data-hue="heather"><a class="box"></a><span class="label">network</span></div>
+        <div class="toggle" id="t-espnow" data-hue="salmon"><a class="box"></a><span class="label">esp-now</span></div>
       </div>
     </div>
-    <p id="mode-ask" class="small note" hidden><span id="mode-ask-text"></span> <a id="mode-go">switch</a> ·
-      <a id="mode-cancel">cancel</a></p>
+    <p id="ask" class="small note" hidden><span id="ask-text"></span> <a id="ask-go">switch</a> ·
+      <a id="ask-cancel">cancel</a></p>
+    <p class="small note"><a id="setup-link">setup access point</a><span id="links-note"></span></p>
     <dl id="facts" class="facts"></dl>
   </section>
 
@@ -74,15 +76,11 @@
       <div id="w-sysex" class="wide amount" data-hue="slate" data-key="sysex_timeout_ms"></div>
     </div>
     <div class="row">
-      <div class="toggle" id="t-blenet" data-hue="heather"><a class="box"></a><span class="label">ble in network</span></div>
-    </div>
-    <div class="row">
       <div id="w-bledev" class="wide text" data-hue="slate"></div>
       <a id="ble-scan" class="glyph" title="look for ble midi devices"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></a>
     </div>
     <ul id="ble-found" class="list"></ul>
     <div class="row">
-      <div class="toggle" id="t-espnow" data-hue="salmon"><a class="box"></a><span class="label">esp-now cable</span></div>
       <div id="w-group" class="wide text" data-hue="salmon"></div>
     </div>
     <div class="row" id="trs-row" hidden>
@@ -98,10 +96,11 @@
 
   <section id="wifi" class="page">
     <ul id="networks" class="list"></ul>
-    <a id="to-network" class="glyph" title="leave setup mode and join your wi-fi" hidden><svg viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></svg><span class="small">switch to network mode</span></a>
-    <p id="to-network-ask" class="small note" hidden>the box leaves setup mode and this access point closes. rejoin your own
-      wi-fi and open <a id="to-network-url"></a>; if it cannot join, put the box back in setup mode (STP on the panel, or
-      hold its button 8 s).<br><a id="to-network-go">switch</a> · <a id="to-network-cancel">cancel</a></p>
+    <a id="to-network" class="glyph" title="leave setup and join your wi-fi" hidden><svg viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></svg><span class="small">leave setup and use wi-fi</span></a>
+    <p id="to-network-ask" class="small note" hidden>the box leaves setup, switches its network on and this access
+      point closes. rejoin your own wi-fi and open <a id="to-network-url"></a>; if it cannot join, put the box back in
+      setup (STP on the panel, or hold its button 8 s).<br><a id="to-network-go">switch</a> ·
+      <a id="to-network-cancel">cancel</a></p>
     <div id="wifi-addr" class="portal-url" hidden>
       <a id="wifi-addr-local" class="small"></a>
       <span id="wifi-addr-ip" class="small"></span>

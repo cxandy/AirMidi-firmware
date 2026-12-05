@@ -125,7 +125,7 @@ function renderStatus() {
   tile($("#t-batt"), "batt", b.usb ? "usb" : b.pct, b.usb ? 1 : b.pct / 100);
   const rssi = s.wifi.rssi;
   tile($("#t-signal"), "wifi", rssi ? rssi : "off", rssi ? (rssi + 100) / 70 : 0);
-  document.querySelectorAll("#mode a").forEach((a) => a.classList.toggle("on", a.dataset.v === s.mode));
+  renderLinks();
   const trsOut = s.trs.out_switchable ? `, out type ${s.trs.out_type}` : "";
   const facts = [
     ["version", s.version],
@@ -159,36 +159,96 @@ function fmtUptime(ms) {
   return h ? `${h} h ${m % 60} min` : m ? `${m} min ${s % 60} s` : `${s} s`;
 }
 
-const MODE_ASK = {
-  play: "play turns the wi-fi off: this page goes down until you switch the box back",
-  network: "network leaves setup mode and joins your saved wi-fi: this access point closes and this page goes down",
-  setup: "setup leaves this network and opens the box's own wi-fi: join that from the phone and this page answers again",
+// The three radios, independent: the page shows what the box reports and saves one key at a time. A switch that
+// restarts the box or takes this page's connection down asks here first: a native confirm() is swallowed by the
+// captive-portal browser some phones open this page in, so it was a tap that did nothing.
+let pendingLink = null;
+
+function askLink(text, run) {
+  pendingLink = run;
+  $("#ask-text").textContent = text;
+  $("#ask").hidden = false;
+}
+
+$("#ask-cancel").onclick = () => {
+  pendingLink = null;
+  $("#ask").hidden = true;
 };
 
-document.querySelectorAll("#mode a").forEach((a) => (a.onclick = () => {
-  // asked in the page, like the wifi page's switch: a native confirm() is swallowed by the captive-portal browser
-  // that opens this page, so it was a tap that did nothing. Every mode change takes this page's connection down
-  // (play switches the radio off, setup closes it for its own network, network leaves it for the saved one), so
-  // all three get the same word.
-  const waiting = !!wifiSwitchTimer;
-  clearWifiSwitch();
-  if (waiting) wifiMsg("stored; switch to network mode when you are ready", "good");
-  $("#mode-ask-text").textContent = MODE_ASK[a.dataset.v] || "";
-  $("#mode-ask").dataset.mode = a.dataset.v;
-  $("#mode-ask").hidden = status?.mode === a.dataset.v;
-}));
-
-$("#mode-cancel").onclick = () => ($("#mode-ask").hidden = true);
-
-// Setup makes the box leave this wi-fi, so the answer never comes back: the phone is left next to a silent box until
-// it joins the box's own network.
-$("#mode-go").onclick = () => {
-  clearWifiSwitch();
-  post("/api/mode", { mode: $("#mode-ask").dataset.mode }).catch(() => {
-  });
+$("#ask-go").onclick = async () => {
+  const run = pendingLink;
+  pendingLink = null;
+  $("#ask").hidden = true;
+  await run();
 };
 
-// ---- setup mode: the portal --------------------------------------------------------------------------------------
+function renderLinks() {
+  const l = status.links || {};
+  $("#t-ble").classList.toggle("on", !!l.ble);
+  $("#t-network").classList.toggle("on", !!l.network);
+  $("#t-espnow").classList.toggle("on", !!l.espnow);
+  $("#setup-link").textContent = status.mode === "setup" ? "leave setup" : "setup access point";
+  const note = status.mode === "setup"
+    ? !l.ble && !l.network
+      ? "setup holds bluetooth on and stays off your wi-fi until you leave; leaving now turns both off: the panel is the way back"
+      : "setup holds bluetooth on and stays off your wi-fi until you leave: switches set here apply then"
+    : l.ble && l.network
+      ? "bluetooth and network share the radio: network midi about 16 ms slower"
+      : "";
+  $("#links-note").textContent = note ? " · " + note : "";
+}
+
+// The answer may not come back when a switch takes the page's own connection down; that is not an error to show.
+async function saveLinks(patch) {
+  try {
+    await post("/api/settings", patch);
+  } catch (e) {
+    // the box is probably already on its way to the new state
+  }
+}
+
+$("#t-ble").onclick = () => {
+  if (!status) return;
+  const on = !status.links.ble;
+  if (status.mode === "setup") return saveLinks({ ble: on });  // forced on here: stored for when setup ends
+  askLink(on ? "bluetooth on restarts the box: midi stops for about 3 s, and this page goes too."
+             : "bluetooth off restarts the box: midi over bluetooth stops for about 3 s, and this page goes too.",
+    () => saveLinks({ ble: on }));
+};
+
+$("#t-network").onclick = () => {
+  if (!status) return;
+  const on = !status.links.network;
+  if (!on && status.wifi.state === "connected")
+    return askLink(status.links.ble
+        ? "network off takes this page down: the box goes on playing over bluetooth and the wires."
+        : "network off takes this page down, and bluetooth is off too: the box goes on over the wires only. bring it back from the panel or setup.",
+      () => saveLinks({ network: false }));
+  saveLinks({ network: on });  // in setup it is stored and applied when setup ends
+};
+
+$("#t-espnow").onclick = () => {
+  if (!status) return;
+  const on = !status.links.espnow;
+  askLink(on ? "esp-now on restarts the box: midi stops for about 3 s, and this page goes too."
+             : "esp-now off restarts the box: midi stops for about 3 s, and this page goes too.",
+    () => saveLinks({ espnow: on }));
+};
+
+$("#setup-link").onclick = () => {
+  if (!status) return;
+  if (status.mode === "setup") {
+    askLink(status.links.network
+      ? "setup closes and the box joins your saved wi-fi: this page goes down and answers at its new address."
+      : "setup closes and the box leaves wi-fi off: this page goes down; hold the button 8 s or tap STP to come back.",
+      () => saveLinks({ setup: false }));
+  } else {
+    askLink("setup leaves your wi-fi and opens the box's own access point: join it from the phone and this page answers at 192.168.4.1.",
+      () => saveLinks({ setup: true }));
+  }
+};
+
+// ---- setup: the portal -------------------------------------------------------------------------------------------
 
 const PORTAL_URL = "http://192.168.4.1";
 
@@ -567,8 +627,6 @@ function renderSettings() {
   wide($("#w-name"), "name", settings.name, 0);
   const t = settings.sysex_timeout_ms;
   wide($("#w-sysex"), "sysex wait", `${t} ms`, Math.log(t / 50) / Math.log(100));
-  $("#t-blenet").classList.toggle("on", settings.ble_in_network);
-  $("#t-espnow").classList.toggle("on", settings.espnow);
   wide($("#w-group"), "group", esc(settings.espnow_group), 0);
   const d = settings.ble_device;
   wide($("#w-bledev"), "ble device", d === "*" ? "any" : d ? esc(d) : "none", 0);
@@ -603,14 +661,13 @@ $("#ble-scan").onclick = async () => {
 editable($("#w-bledev"), "ble device", () => settings.ble_device,
   (v) => saveSetting("ble_device", v.trim().toLowerCase() === "any" ? "*" : v.trim()));
 
-$("#t-blenet").onclick = () => saveSetting("ble_in_network", !settings.ble_in_network);
-$("#t-espnow").onclick = () => saveSetting("espnow", !settings.espnow);
 editable($("#w-group"), "group", () => settings.espnow_group, (v) => saveSetting("espnow_group", v.trim()));
 document.querySelectorAll("#trs-out a").forEach((a) => (a.onclick = () => saveSetting("trs_out", a.dataset.v)));
 
 async function saveSetting(key, value) {
   try {
-    const r = await post("/api/settings", { ...settings, [key]: value });
+    // Only this key: a radio switch may have changed on the status page since this copy was loaded.
+    const r = await post("/api/settings", { [key]: value });
     settings = r.settings;
     renderSettings();
     $("#settings-msg").textContent = r.restart ? "saved: restarting to apply it" : "saved";
@@ -635,7 +692,7 @@ async function loadNetworks() {
   renderNetworks();
 }
 
-// In network mode the box's address is whatever the router handed out: say it, and keep the name to hand.
+// With the network switch on the box's address is whatever the router handed out: say it, and keep the name to hand.
 function renderWifiAddress() {
   const s = status;
   const on = s.wifi.state === "connected" && s.wifi.ip;
@@ -687,11 +744,12 @@ function clearWifiSwitch() {
   wifiSwitchTimer = null;
 }
 
-// Leaving setup mode closes the access point under this page, so the answer may never come back.
+// Leaving setup closes the access point under this page, so the answer may never come back. The network switch has
+// to go on in the same save: setup keeps the box off Wi-Fi until it is left.
 async function switchToNetwork() {
   clearWifiSwitch();
   try {
-    await post("/api/mode", { mode: "network" });
+    await post("/api/settings", { setup: false, network: true });
   } catch (e) {
     // the access point closing cuts the connection before the box can answer
   }
@@ -709,12 +767,12 @@ function wifiTryJoined(ssid, ip) {
     wifiMsg(`joined ${ssid} (${ip}); saved`, "good");
     return;
   }
-  const el = wifiMsg(`joined ${ssid} (${ip}); saved. switching to network mode in 3 s · `, "good");
+  const el = wifiMsg(`joined ${ssid} (${ip}); saved. leaving setup for it in 3 s · `, "good");
   const stay = document.createElement("a");
   stay.textContent = "stay in setup";
   stay.onclick = () => {
     clearWifiSwitch();
-    wifiMsg("stored; switch to network mode when you are ready", "good");
+    wifiMsg("stored; leave setup when you are ready", "good");
   };
   el.appendChild(stay);
   clearWifiSwitch();
@@ -772,7 +830,7 @@ $("#add-net").onclick = async () => {
     wifiMsg("network name is empty", "bad");
     return;
   }
-  // Network mode is already joining: the try endpoint answers 409 there, so only store it for the next time.
+  // The network switch is on and the box is joining: the try endpoint answers 409, so only store it for next time.
   if (status?.mode === "network") {
     try {
       await post("/api/wifi", { ssid: newSsid, pass: newPass });
@@ -787,11 +845,12 @@ $("#add-net").onclick = async () => {
   await tryWifiNetwork();
 };
 
-// A stored network is only used in network mode, so the switch sits under the list whenever one is stored. It asks in
-// the page: the captive-portal browser a phone opens this from can swallow a native confirm(), leaving a dead tap.
+// In setup the access point is the only way to this page and the box is not on a network yet, so leaving is a row of
+// its own under the list. It asks in the page: the captive-portal browser a phone opens this from can swallow a
+// native confirm(), leaving a dead tap.
 function renderWifiSwitch() {
   if (wifiSwitchTimer && status && status.mode !== "setup") clearWifiSwitch();
-  const on = !!status && !wifiTrying && networks.length > 0 && status.mode !== "network";
+  const on = !!status && !wifiTrying && networks.length > 0 && status.mode === "setup";
   $("#to-network").hidden = !on;
   if (!on) {
     $("#to-network-ask").hidden = true;
@@ -804,7 +863,7 @@ function renderWifiSwitch() {
 $("#to-network").onclick = () => {
   const waiting = !!wifiSwitchTimer;
   clearWifiSwitch();
-  if (waiting) wifiMsg("stored; switch to network mode when you are ready", "good");
+  if (waiting) wifiMsg("stored; leave setup when you are ready", "good");
   $("#to-network-ask").hidden = false;
 };
 $("#to-network-cancel").onclick = () => ($("#to-network-ask").hidden = true);
@@ -823,7 +882,7 @@ async function scanWifi() {
     }
     found.innerHTML = "<li>the scan did not finish; try again</li>";
   } catch (e) {
-    found.innerHTML = "";  // Network mode: the box answered why it will not scan
+    found.innerHTML = "";  // The box answered why it will not scan (the network switch is on)
     wifiMsg(e.message, "bad");
   }
 }
