@@ -132,7 +132,13 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
 .portal .note { min-height: 0; }
 .portal-url { display: flex; align-items: center; gap: calc(30 * var(--u)); margin: calc(20 * var(--u)) 0; }
 .portal-url .value { color: var(--heather-d); }
-.portal .note a { color: var(--heather-d); }  /* an address is a link */
+.portal .note a, #wifi-addr a { color: var(--heather-d); }  /* an address is a link */
+#to-network-ask a { color: var(--ac); }  /* the switch the page asks for itself */
+
+/* the wifi page: one scan action above the list of what it finds */
+#wifi-scan, #to-network { width: auto; gap: calc(30 * var(--u)); margin-bottom: calc(40 * var(--u)); }
+#to-network-ask { margin-bottom: calc(40 * var(--u)); }
+#found:empty { display: none; }
 
 [data-hue=fir] { --hue: var(--fir); --hue-h: var(--fir-h); --hue-d: var(--fir-d); }
 [data-hue=slate] { --hue: var(--slate); --hue-h: var(--slate-h); --hue-d: var(--slate-d); }

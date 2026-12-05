@@ -96,11 +96,22 @@
 
   <section id="wifi" class="page">
     <ul id="networks" class="list"></ul>
+    <a id="to-network" class="glyph" title="leave setup mode and join your wi-fi" hidden><svg viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></svg><span class="small">switch to network mode</span></a>
+    <p id="to-network-ask" class="small note" hidden>the box leaves setup mode and this access point closes. rejoin your own
+      wi-fi and open <a id="to-network-url"></a>; if it cannot join, put the box back in setup mode (STP on the panel, or
+      hold its button 8 s).<br><a id="to-network-go">switch</a> · <a id="to-network-cancel">cancel</a></p>
+    <div id="wifi-addr" class="portal-url" hidden>
+      <a id="wifi-addr-local" class="small"></a>
+      <span id="wifi-addr-ip" class="small"></span>
+      <a id="wifi-copy" class="glyph" title="copy the address"><svg viewBox="0 0 24 24"><path d="M9 9h11v11H9zM15 9V4H4v11h5"/></svg></a>
+    </div>
     <div class="row">
       <div id="w-ssid" class="wide text" data-hue="heather"></div>
       <div id="w-pass" class="wide text secret" data-hue="heather"></div>
       <a id="add-net" class="glyph" title="add"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></a>
     </div>
+    <a id="wifi-scan" class="glyph" title="look for networks around the box"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span class="small">scan</span></a>
+    <ul id="found" class="list"></ul>
     <p id="wifi-msg" class="small note"></p>
   </section>
 

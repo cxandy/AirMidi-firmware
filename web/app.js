@@ -138,6 +138,8 @@ function renderStatus() {
   ];
   $("#facts").innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   renderPortal();
+  renderWifiAddress();
+  renderWifiSwitch();
 }
 
 function fmtUptime(ms) {
@@ -597,6 +599,18 @@ async function loadNetworks() {
   renderNetworks();
 }
 
+// In network mode the box's address is whatever the router handed out: say it, and keep the name to hand.
+function renderWifiAddress() {
+  const s = status;
+  const on = s.wifi.state === "connected" && s.wifi.ip;
+  $("#wifi-addr").hidden = !on;
+  if (!on) return;
+  const a = $("#wifi-addr-local");
+  a.textContent = `${s.name}.local`;
+  a.href = boxUrl();
+  $("#wifi-addr-ip").textContent = s.wifi.ip;
+}
+
 function renderNetworks() {
   const joined = status?.wifi.ssid;
   const r = { networks };
@@ -608,6 +622,7 @@ function renderNetworks() {
     await api("/api/wifi?ssid=" + encodeURIComponent(g.dataset.ssid), { method: "DELETE" });
     loadNetworks();
   }));
+  renderWifiSwitch();
 }
 
 function renderWifiInputs() {
@@ -626,6 +641,70 @@ $("#add-net").onclick = async () => {
     $("#wifi-msg").textContent = e.message;
   }
   loadNetworks();
+};
+
+// A stored network is only used in network mode, so the switch sits under the list whenever one is stored. It asks in
+// the page: the captive-portal browser a phone opens this from can swallow a native confirm(), leaving a dead tap.
+function renderWifiSwitch() {
+  const on = !!status && networks.length > 0 && status.mode !== "network";
+  $("#to-network").hidden = !on;
+  if (!on) {
+    $("#to-network-ask").hidden = true;
+    return;
+  }
+  $("#to-network-url").textContent = `${status.name}.local`;
+  $("#to-network-url").href = boxUrl();
+}
+
+$("#to-network").onclick = () => ($("#to-network-ask").hidden = false);
+$("#to-network-cancel").onclick = () => ($("#to-network-ask").hidden = true);
+
+// Leaving setup mode closes the access point under this page, so the answer may never come back.
+$("#to-network-go").onclick = async () => {
+  try {
+    await post("/api/mode", { mode: "network" });
+  } catch (e) {
+    // the access point closing cuts the connection before the box can answer
+  }
+};
+
+// What is around the box: POST starts the scan, GET reports it done and carries the list (strongest first).
+async function scanWifi() {
+  const found = $("#found");
+  found.innerHTML = "<li>looking…</li>";
+  try {
+    await post("/api/wifi/scan", {});
+    for (let i = 0; i < 40; i++) {
+      const r = await api("/api/wifi/scan");
+      if (r.state !== "scanning") return renderFound(r);
+      await new Promise((ok) => setTimeout(ok, 500));
+    }
+    found.innerHTML = "<li>the scan did not finish; try again</li>";
+  } catch (e) {
+    found.innerHTML = "";  // Network mode: the box answered why it will not scan
+    $("#wifi-msg").textContent = e.message;
+  }
+}
+
+function renderFound(r) {
+  const rows = r.state === "failed" ? "" : r.networks
+    .map((n) => `<li><a data-ssid="${esc(n.ssid)}">${esc(n.ssid)}</a>
+      <span class="small">${n.rssi} dBm${n.secure ? " · locked" : ""}</span></li>`)
+    .join("");
+  $("#found").innerHTML = rows || `<li>${esc(r.state === "failed" ? r.reason || "the scan failed" : "none found")}</li>`;
+  document.querySelectorAll("#found a").forEach((a) => (a.onclick = () => {
+    document.activeElement?.blur();  // a tile being edited goes back first, so it cannot overwrite this
+    newSsid = a.dataset.ssid;  // what the scan was for: the name, typed in one tap
+    renderWifiInputs();
+    $("#w-pass").click();  // and straight on to the password
+  }));
+}
+
+$("#wifi-scan").onclick = scanWifi;
+
+$("#wifi-copy").onclick = async () => {
+  const url = boxUrl();
+  $("#wifi-msg").textContent = (await copyText(url)) ? "address copied" : `copy it by hand: ${url}`;
 };
 
 function esc(s) {

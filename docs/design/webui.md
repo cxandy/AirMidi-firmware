@@ -33,6 +33,16 @@ secure context and the Clipboard API may be absent). Under it, the box's own nam
 address to keep: the access point's address stops working the moment the box joins a network, while mDNS follows it
 to whatever address the router hands out.
 
+Adding a network only stores it. While one is stored and the box is not in network mode, the wifi page keeps a
+`switch to network mode` row under the list. It asks in the page rather than with `confirm()`: the captive-portal
+browser a phone reaches this from can swallow native dialogs, leaving a tap that does nothing. The switch leaves
+setup mode and closes the access point under the page, so the question says where to come back to, and how to put
+the box back in setup mode if the network cannot be joined.
+
+The wifi page can also scan from the box itself (`POST /api/wifi/scan`, then a poll of `GET`), the same pair of
+endpoints the phone app uses. Tapping a found network fills in the name and opens the password, so a first setup
+does not need the SSID typed blind; in Network mode the box answers 409 and the page says why.
+
 ## What is tested where
 
 - `lib/captive.c`: 8 Unity tests (`test/test_captive.c`) — the A/ANY answer, the empty answer for any other type,
@@ -40,3 +50,5 @@ to whatever address the router hands out.
 - The portal end to end has no test: it needs a real radio and a real phone, so it is a bench check by hand — join
   the setup access point and the page should open on its own. `tools/hil/web_test.py` covers the page and the API
   in Network mode, not the portal.
+- The wifi page's scan uses the phone app's pair of endpoints (`POST /api/wifi/scan`, then a poll of `GET`). No host
+  test; `web_test.py` runs in Network mode, where the box answers 409.
