@@ -333,7 +333,8 @@ static api_reply_t post_settings(const req_t *q) {
     }
     if (cJSON_IsNumber(timeout)) s.sysex_timeout_ms = timeout->valuedouble > 65535 ? 0 : timeout->valueint;
     const cJSON *ble = cJSON_GetObjectItem(in, "ble");
-    if (cJSON_IsBool(ble)) s.ble = cJSON_IsTrue(ble);
+    if (cJSON_IsBool(ble))
+        s.ble = cJSON_IsTrue(ble);
     else {
         // v0.2's name for the Bluetooth switch, kept for one release so an old app can still turn it on and off.
         const cJSON *alias = cJSON_GetObjectItem(in, "ble_in_network");

@@ -90,8 +90,8 @@ static void test_restart_rules(void) {
     c = b;
     c.setup = true;  // Setup runs no ESP-NOW: entering it has to stop the task
     TEST_ASSERT_TRUE(settings_needs_restart(&b, &c));
-    c.setup = false;  // and leaving it has to start the task again
-    TEST_ASSERT_TRUE(settings_needs_restart(&b, &c));
+    TEST_ASSERT_TRUE(settings_needs_restart(&c, &b));  // and leaving it has to start the task again
+    TEST_ASSERT_FALSE(settings_needs_restart(&b, &b));
     b = a;
     b.ble = false;
     b.network = true;

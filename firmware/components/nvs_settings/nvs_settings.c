@@ -46,7 +46,7 @@ static void migrate(nvs_handle_t h, uint8_t from) {
             /* fall through */
         case 5: {  // schema 6 replaced mode + ble_net with ble, network and setup: one switch per radio
             uint8_t mode = AIRMIDI_MODE_PLAY, ble_net = 0;
-            nvs_get_u8(h, "mode", &mode);      // absent on a store that never had one: the default is Play
+            nvs_get_u8(h, "mode", &mode);  // absent on a store that never had one: the default is Play
             nvs_get_u8(h, "ble_net", &ble_net);
             nvs_set_u8(h, "ble", mode == AIRMIDI_MODE_NETWORK ? ble_net : 1);
             nvs_set_u8(h, "network", mode == AIRMIDI_MODE_NETWORK);
@@ -117,9 +117,8 @@ esp_err_t nvs_settings_init(void) {
     }
     nvs_close(h);
     current = s;
-    ESP_LOGI(TAG, "name %s, bluetooth %s, network %s, esp-now %s%s, SysEx timeout %u ms", s.name,
-             s.ble ? "on" : "off", s.network ? "on" : "off", s.espnow ? "on" : "off", s.setup ? " (setup)" : "",
-             s.sysex_timeout_ms);
+    ESP_LOGI(TAG, "name %s, bluetooth %s, network %s, esp-now %s%s, SysEx timeout %u ms", s.name, s.ble ? "on" : "off",
+             s.network ? "on" : "off", s.espnow ? "on" : "off", s.setup ? " (setup)" : "", s.sysex_timeout_ms);
     return e;
 }
 

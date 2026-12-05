@@ -32,10 +32,10 @@ typedef struct {
     char name[SETTINGS_NAME_MAX + 1];
     // One switch per radio, independent of each other. Setup is an overlay on top of them: the box's own access
     // point, which forces BLE on for pairing and wins over network until it is left.
-    bool ble;      // BLE MIDI, the phone app's config service, and pairing
-    bool network;  // join the saved Wi-Fi: web page, RTP-MIDI and Network MIDI 2.0
-    bool espnow;   // the ESP-NOW cable; needs the Wi-Fi radio even when network is off
-    bool setup;    // the access point for configuration
+    bool ble;                   // BLE MIDI, the phone app's config service, and pairing
+    bool network;               // join the saved Wi-Fi: web page, RTP-MIDI and Network MIDI 2.0
+    bool espnow;                // the ESP-NOW cable; needs the Wi-Fi radio even when network is off
+    bool setup;                 // the access point for configuration
     uint16_t sysex_timeout_ms;  // how long a SysEx in progress may hold other sources off a merged output
     // A BLE MIDI device (keyboard, controller) the box connects to by itself: "" none, "*" the first one it finds,
     // otherwise the name it advertises or its address.
