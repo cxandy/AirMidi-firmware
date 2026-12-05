@@ -1,5 +1,5 @@
-// One box: its state, its mode, Wi-Fi setup, the phones it trusts, and the strips. Works the same over BLE (config
-// service) and Wi-Fi (HTTP); the box's API is the same either way.
+// One box: its state, its radio switches, Wi-Fi setup, the phones it trusts, and the strips. Works the same over BLE
+// (config service) and Wi-Fi (HTTP); the box's API is the same either way.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -43,7 +43,7 @@ class _BoxPageState extends State<BoxPage> {
   Map<String, dynamic>? status, phones;
   List<String> networks = [];
   String? error, following;
-  bool changing = false; // a mode or settings change is being checked: polls that fail meanwhile are expected
+  bool changing = false; // a switch or settings change is being checked: polls that fail meanwhile are expected
   bool closed = false;
   Timer? poll;
 
@@ -99,7 +99,7 @@ class _BoxPageState extends State<BoxPage> {
   }
 
   /// After a change that may restart the box or move it to the other transport: if this link still answers, stay;
-  /// otherwise find the box again (Wi-Fi when it went to Network mode, BLE otherwise) and swap this page for that.
+  /// otherwise find the box again (Wi-Fi when the network switch is on, BLE otherwise) and swap this page for that.
   Future<void> _afterChange({required bool toWifi}) async {
     final id = status?['id'] as String?;
     changing = true;
@@ -137,31 +137,30 @@ class _BoxPageState extends State<BoxPage> {
     }
   }
 
-  Future<void> _setMode(String mode) async {
-    if (mode == 'network') {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: const Text('Network mode'),
-          content: const Text('The box joins your Wi-Fi and, unless "Bluetooth in Network mode" is on in its '
-              'settings, turns Bluetooth off and restarts. The app follows it onto the Wi-Fi.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('cancel')),
-            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('switch')),
-          ],
-        ),
-      );
-      if (ok != true) return;
-    }
+  /// One radio switch, saved on its own. The box answers before it restarts or leaves this link, so a lost answer
+  /// means nothing: look for it on the other transport.
+  Future<void> _setLink(String key, bool on, {required bool toWifi}) async {
     try {
-      await api.call('POST', '/api/mode', {'mode': mode});
+      await api.call('POST', '/api/settings', {key: on});
     } on ApiError catch (e) {
-      setState(() => error = '$e'); // the box answered: it did not switch
+      setState(() => error = '$e'); // the box answered: it did not save
       return;
     } catch (_) {
-      // no answer: the switch may still have happened (the box restarts right after answering), so look
+      // no answer: the save may still have happened, and the box may be restarting
     }
-    await _afterChange(toWifi: mode == 'network');
+    await _afterChange(toWifi: toWifi);
+  }
+
+  /// Setup is an overlay, not a fourth switch: while it is on, Bluetooth is forced on for pairing and the box
+  /// stays off Wi-Fi. Leaving it goes back to the switches as they are.
+  Future<void> _setSetup(bool on, {required bool toWifi}) async {
+    try {
+      await api.call('POST', '/api/settings', {'setup': on});
+    } on ApiError catch (e) {
+      setState(() => error = '$e');
+      return;
+    } catch (_) {}
+    await _afterChange(toWifi: toWifi);
   }
 
   @override
@@ -204,7 +203,7 @@ class _BoxPageState extends State<BoxPage> {
           _heading('phones'),
           if (phones != null)
             _row('${phones!['trusted']} of ${phones!['max']} phones trusted · pairing '
-                '${phones!['window'] == 'closed' ? 'closed' : phones!['window'] == 'setup' ? 'open (setup mode)' : 'open ${phones!['window_s']} s'}'),
+                '${phones!['window'] == 'closed' ? 'closed' : phones!['window'] == 'setup' ? 'open (setup)' : 'open ${phones!['window_s']} s'}'),
           Wrap(spacing: 8, runSpacing: 8, children: [
             _textButton('add another phone (2 min)', () => _act(() => api.call('POST', '/api/phones/window'))),
             _textButton('forget all phones', () => _act(() => api.call('DELETE', '/api/phones'))),
@@ -227,16 +226,24 @@ class _BoxPageState extends State<BoxPage> {
 
   List<Widget> _state(Map<String, dynamic> s) {
     final wifi = s['wifi'] as Map? ?? {}, bat = s['battery'] as Map? ?? {};
+    final links = s['links'] as Map? ?? {};
     final ble = (s['ble'] as List? ?? []).cast<Map>().where((b) => b['state'] != 'idle');
+    final setup = links['setup'] == true;
+    final onNetwork = links['network'] == true;
     return [
-      _heading('mode'),
-      Row(children: [
-        for (final m in ['play', 'network', 'setup'])
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: _cell(m, s['mode'] == m, () => _setMode(m), width: 96),
-          ),
+      _heading('links'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        _cell('bluetooth', links['ble'] == true, () => _setLink('ble', links['ble'] != true, toWifi: onNetwork),
+            width: 112),
+        _cell('network', onNetwork, () => _setLink('network', !onNetwork, toWifi: false), width: 112),
+        _cell('esp-now', links['espnow'] == true, () => _setLink('espnow', links['espnow'] != true, toWifi: onNetwork),
+            width: 112),
       ]),
+      _row(setup ? 'setup access point: bluetooth on for pairing' : 'setup access point',
+          trailing: _textButton(setup ? 'leave' : 'open', () => _setSetup(!setup, toWifi: setup && onNetwork))),
+      if (setup) _row('switches set in setup apply when it ends', dim: true),
+      if (setup && links['ble'] != true && !onNetwork)
+        _row('leaving setup now leaves bluetooth and network off: the panel is the only way back', dim: true),
       const SizedBox(height: 14),
       _row('firmware ${s['version']} · ${s['board']} · id ${s['id'] ?? '?'}'),
       _row(bat['usb'] == true ? 'on usb power' : 'battery ${bat['pct']} % (${bat['mv']} mV)'),
@@ -248,12 +255,12 @@ class _BoxPageState extends State<BoxPage> {
     ];
   }
 
-  // The box's own web page: only while it is on Wi-Fi (Network mode) or has its access point up (Setup mode). The
-  // .local name is the box's name; the address always works, the name only where the browser resolves mDNS.
+  // The box's own web page: only while the network switch is on or Setup has its access point up. The .local name is
+  // the box's name; the address always works, the name only where the browser resolves mDNS.
   Widget _web(Map<String, dynamic> s, Map wifi) {
     final ip = wifi['ip'] as String? ?? '';
     final up = (wifi['state'] == 'connected' || wifi['state'] == 'access point') && ip.isNotEmpty;
-    if (!up) return _row('web page: in network or setup mode', dim: true);
+    if (!up) return _row('web page: turn the network switch on or open setup', dim: true);
     Widget link(String url) => GestureDetector(
           onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
           child: Padding(
@@ -349,7 +356,7 @@ class _WifiSetupPageState extends State<WifiSetupPage> {
       setState(() {
         state = r['state'] == 'joined' ? 'joined' : 'pick';
         message = r['state'] == 'joined'
-            ? 'Joined $ssid (the box got ${r['ip']}). Stored: in Network mode the box joins it by itself.'
+            ? 'Joined $ssid (the box got ${r['ip']}). Stored: the box joins it once the network switch is on.'
             : '$ssid: ${r['reason']}';
       });
     } catch (e) {
@@ -425,7 +432,7 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() => (saving = true, message = null));
     try {
       final r = await widget.api.call('POST', '/api/settings', {
-        ...s!,
+        // Only what this page edits: the box may have changed a radio switch from its panel meanwhile.
         'name': name.text.trim(),
         'ble_device': device.text.trim(),
         'espnow_group': group.text.trim(),
@@ -447,15 +454,6 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       );
 
-  Widget _switch(String label, String key, String help) => SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        activeColor: cAc,
-        title: Text(label, style: const TextStyle(color: cN, fontSize: 14)),
-        subtitle: Text(help, style: const TextStyle(color: cGrey, fontSize: 12)),
-        value: s![key] == true,
-        onChanged: (v) => setState(() => s![key] = v),
-      );
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -474,10 +472,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   device,
                   'A BLE MIDI keyboard or controller the box connects to by itself: '
                       'its name or address, "*" for any, empty for none.'),
-              _switch('bluetooth in network mode', 'ble_in_network',
-                  'Keep Bluetooth on in Network mode. Costs network MIDI ~16 ms of latency (measured).'),
-              _switch('esp-now cable', 'espnow', 'A wireless MIDI cable to another airmidi box with the same group.'),
               _field('esp-now group', group, 'Boxes with the same group find each other.'),
+              const Padding(
+                padding: EdgeInsets.only(bottom: 14),
+                child: Text('The radios themselves are switched on the box page.',
+                    style: TextStyle(color: cGrey, fontSize: 12)),
+              ),
               _field('sysex timeout (ms)', timeout, 'How long another source waits behind an unfinished SysEx.',
                   type: TextInputType.number),
               const SizedBox(height: 8),

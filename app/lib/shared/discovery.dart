@@ -1,6 +1,7 @@
 // Boxes around: BLE advertisements (BLE MIDI service; the box's id in the scan response) and mDNS (_http._tcp with a
 // TXT id), merged by the id (firmware board_id()), so one box is one entry however it can be reached. Also waits for
-// a box to appear on the other transport when it changes mode (Network mode turns BLE off and Wi-Fi on).
+// a box to appear on the other transport when a switch change moves it there (network on brings Wi-Fi up, Bluetooth
+// off takes BLE down).
 import 'dart:async';
 
 import 'package:bonsoir/bonsoir.dart';
@@ -115,7 +116,7 @@ class Discovery extends ChangeNotifier {
     }
   }
 
-  // A box that stopped advertising (connected elsewhere, Network mode, off) is no longer on BLE after 8 s.
+  // A box that stopped advertising (connected elsewhere, Bluetooth off, off) is no longer on BLE after 8 s.
   void _pruneBle() {
     final old = DateTime.now().subtract(const Duration(seconds: 8));
     var changed = false;

@@ -26,7 +26,7 @@ class ApiError implements Exception {
 class NotTrusted implements Exception {
   @override
   String toString() =>
-      'This phone is not paired with the box yet. Put the box in Setup mode (hold its button for 8 s), or switch '
+      'This phone is not paired with the box yet. Put the box in Setup (hold its button for 8 s), or switch '
       'it off and on and connect within 2 minutes.';
 }
 
@@ -150,7 +150,7 @@ class BleConfigClient implements ConfigClient {
   }
 }
 
-// ---- HTTP (Network mode) -----------------------------------------------------------------------------------
+// ---- HTTP (network switch on) ------------------------------------------------------------------------------
 
 class HttpConfigClient implements ConfigClient {
   final String host;

@@ -1,4 +1,4 @@
-// Opening a box's page, the same in both apps: over BLE or Wi-Fi, following the box across a mode change.
+// Opening a box's page, the same in both apps: over BLE or Wi-Fi, following the box across a switch change.
 import 'package:flutter/widgets.dart';
 
 import 'package:airmidi/shared/discovery.dart';
@@ -7,7 +7,7 @@ import 'package:airmidi/shared/link/link.dart';
 import 'package:airmidi/shared/synth/state.dart';
 import 'package:airmidi/shared/ui/box_page.dart';
 
-/// Opens a box's page over BLE or Wi-Fi, and follows the box to the other one when a mode change moves it there.
+/// Opens a box's page over BLE or Wi-Fi, and follows the box to the other one when a switch change moves it there.
 class Boxes {
   final Discovery discovery;
   final Widget Function(MidiLink link, SynthState synth) play; // each app's way to play a box
@@ -48,8 +48,8 @@ class Boxes {
     );
   }
 
-  /// The box [id] went away from the transport we used at [since] (a mode change, a restart): find it again, on
-  /// Wi-Fi if it went to Network mode, over BLE otherwise. Null if it did not come back within ~40 s.
+  /// The box [id] went away from the transport we used at [since] (a switch change, a restart): find it again, on
+  /// Wi-Fi if [toWifi], over BLE otherwise. Null if it did not come back within ~40 s.
   Future<Widget?> follow(String id, {required bool toWifi, required DateTime since}) async {
     final end = DateTime.now().add(const Duration(seconds: 40));
     final s = await discovery.waitFor(id, ble: !toWifi, since: since);

@@ -1,5 +1,5 @@
 // The ways to reach the box. Over BLE one connection (BleBox) carries both the BLE MIDI characteristic and the config
-// service (firmware/components/ble_config). Over Wi-Fi (Network mode) MIDI goes over the WebSocket.
+// service (firmware/components/ble_config). Over Wi-Fi (network switch on) MIDI goes over the WebSocket.
 import 'dart:async';
 import 'dart:typed_data';
 

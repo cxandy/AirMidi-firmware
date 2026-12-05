@@ -135,7 +135,7 @@ class _DesktopHomeState extends State<DesktopHome> {
       title: Text(s.name),
       subtitle: Text(ways, style: const TextStyle(color: cGrey)),
       trailing: busy ? null : const Icon(Icons.chevron_right, color: cGrey),
-      // BLE works in Play and Setup mode (and in Network mode with BLE kept on); Wi-Fi when that is all there is.
+      // The box answers over BLE while its Bluetooth switch is on, over Wi-Fi while the network switch is on.
       onTap: () => _open(() => s.onBle ? boxes.openBle(s.bleDevice!, s.name) : boxes.openWifi(s.host!, s.name)),
     );
   }
@@ -162,7 +162,7 @@ class _DesktopHomeState extends State<DesktopHome> {
           const ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('looking for boxes', style: TextStyle(color: cN)),
-            subtitle: Text('over Bluetooth (Play or Setup mode) and on this Wi-Fi (Network mode)',
+            subtitle: Text('over Bluetooth (Bluetooth on) and on this Wi-Fi (network on)',
                 style: TextStyle(color: cGrey)),
           ),
         if (busy) const Padding(padding: EdgeInsets.all(12), child: Text('connecting', style: TextStyle(color: cN))),
