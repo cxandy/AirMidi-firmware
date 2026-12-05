@@ -139,6 +139,12 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
 #wifi-scan, #to-network { width: auto; gap: calc(30 * var(--u)); margin-bottom: calc(40 * var(--u)); }
 #to-network-ask { margin-bottom: calc(40 * var(--u)); }
 #found:empty { display: none; }
+#wifi-msg.good { color: var(--fir-d); opacity: 1; }
+#wifi-msg.bad { color: var(--salmon-d); opacity: 1; }
+#wifi-msg a { color: var(--ac); }
+#w-ssid.busy, #w-pass.busy, #add-net.busy, #wifi-scan.busy, #found.busy, #to-network.busy {
+  pointer-events: none; opacity: .3;
+}
 
 [data-hue=fir] { --hue: var(--fir); --hue-h: var(--fir-h); --hue-d: var(--fir-d); }
 [data-hue=slate] { --hue: var(--slate); --hue-h: var(--slate-h); --hue-d: var(--slate-d); }

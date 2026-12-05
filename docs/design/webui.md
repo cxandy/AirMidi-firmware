@@ -33,18 +33,29 @@ secure context and the Clipboard API may be absent). Under it, the box's own nam
 address to keep: the access point's address stops working the moment the box joins a network, while mDNS follows it
 to whatever address the router hands out.
 
-Adding a network only stores it. While one is stored and the box is not in network mode, the wifi page keeps a
-`switch to network mode` row under the list. It asks in the page rather than with `confirm()`: the captive-portal
-browser a phone reaches this from can swallow native dialogs, leaving a tap that does nothing. The switch leaves
-setup mode and closes the access point under the page, so the question says where to come back to, and how to put
-the box back in setup mode if the network cannot be joined.
+Adding a network tries it first: `+` posts `POST /api/wifi/try` (the phone app's endpoint), and the box joins
+once from its own radio while the access point stays up. A try that joins stores the network; one that fails
+returns the reason (wrong password, not found, 5 GHz only) and stores nothing, so a failed first setup does not
+leave a bad entry in the list. The page polls `GET /api/wifi/try`; the access point follows the station's channel,
+so the phone can drop for a moment and the poll keeps asking.
+
+On success the page shows the address the box got, then leaves setup mode for Network mode after three seconds;
+`stay in setup` cancels that. While one is stored and the box is not in network mode, the wifi page keeps a
+`switch to network mode` row under the list, for a saved network that was not tried or when the automatic switch
+did not go through. It asks in the page rather than with `confirm()`: the captive-portal browser a phone reaches
+this from can swallow native dialogs, leaving a tap that does nothing. The switch leaves setup mode and closes the
+access point under the page, so the question says where to come back to, and how to put the box back in setup mode
+if the network cannot be joined.
+
+In Network mode the box is busy joining and `try` answers 409, so `+` only stores the network there; the box tries
+it the next time it looks for one.
 
 The wifi page can also scan from the box itself (`POST /api/wifi/scan`, then a poll of `GET`), the same pair of
 endpoints the phone app uses. Tapping a found network fills in the name and opens the password, so a first setup
 does not need the SSID typed blind; in Network mode the box answers 409 and the page says why.
 
 A text tile (`editable()` in `web/app.js`) commits when it loses focus as well as on Enter: tapping `+`, or the
-next tile, blurs it first, so discarding the edit there would store the network with an empty password.
+next tile, blurs it first, so discarding the edit there would try the network with an empty password.
 
 The mode selector asks the same way, in the page, and so does every mode: a swallowed native dialog would be a tap
 that does nothing on the very phone whose browser this page opened in, and each change takes this page's connection
@@ -58,5 +69,5 @@ so the tap only opens the question and the switch sends it.
 - The portal end to end has no test: it needs a real radio and a real phone, so it is a bench check by hand — join
   the setup access point and the page should open on its own. `tools/hil/web_test.py` covers the page and the API
   in Network mode, not the portal.
-- The wifi page's scan uses the phone app's pair of endpoints (`POST /api/wifi/scan`, then a poll of `GET`). No host
-  test; `web_test.py` runs in Network mode, where the box answers 409.
+- The wifi page's scan and try use the phone app's pair of endpoints (`POST /api/wifi/scan`, then a poll of `GET`;
+  the same for `/api/wifi/try`). No host test; `web_test.py` runs in Network mode, where the box answers 409.

@@ -16,6 +16,7 @@ async function api(path, opts = {}) {
 }
 const post = (path, obj) =>
   api(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(obj) });
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // ---- pages -----------------------------------------------------------------------------------------------------
 
@@ -163,6 +164,9 @@ document.querySelectorAll("#mode a").forEach((a) => (a.onclick = () => {
   // that opens this page, so it was a tap that did nothing. Every mode change takes this page's connection down
   // (play switches the radio off, setup closes it for its own network, network leaves it for the saved one), so
   // all three get the same word.
+  const waiting = !!wifiSwitchTimer;
+  clearWifiSwitch();
+  if (waiting) wifiMsg("stored; switch to network mode when you are ready", "good");
   $("#mode-ask-text").textContent = MODE_ASK[a.dataset.v] || "";
   $("#mode-ask").dataset.mode = a.dataset.v;
   $("#mode-ask").hidden = status?.mode === a.dataset.v;
@@ -173,6 +177,7 @@ $("#mode-cancel").onclick = () => ($("#mode-ask").hidden = true);
 // Setup makes the box leave this wi-fi, so the answer never comes back: the phone is left next to a silent box until
 // it joins the box's own network.
 $("#mode-go").onclick = () => {
+  clearWifiSwitch();
   post("/api/mode", { mode: $("#mode-ask").dataset.mode }).catch(() => {
   });
 };
@@ -615,8 +620,9 @@ editable($("#w-sysex"), "sysex wait", () => String(settings.sysex_timeout_ms),
 // ---- wifi page ---------------------------------------------------------------------------------------------------
 
 let newSsid = "", newPass = "";
-
 let networks = [];
+let wifiTrying = false;
+let wifiSwitchTimer = null;
 
 async function loadNetworks() {
   networks = (await api("/api/wifi")).networks;
@@ -643,6 +649,7 @@ function renderNetworks() {
       <a class="glyph" data-ssid="${esc(n)}" title="forget"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></a></li>`)
     .join("") || `<li>no networks stored</li>`;
   document.querySelectorAll("#networks .glyph").forEach((g) => (g.onclick = async () => {
+    clearWifiSwitch();
     await api("/api/wifi?ssid=" + encodeURIComponent(g.dataset.ssid), { method: "DELETE" });
     loadNetworks();
   }));
@@ -654,23 +661,131 @@ function renderWifiInputs() {
   wide($("#w-pass"), "password", newPass ? "*".repeat(Math.min(newPass.length, 12)) : "", 0);
 }
 
+function wifiMsg(text, tone = "") {
+  const el = $("#wifi-msg");
+  el.className = "small note" + (tone ? " " + tone : "");
+  el.textContent = text;
+  return el;
+}
+
+function setWifiBusy(on) {
+  wifiTrying = on;
+  ["#w-ssid", "#w-pass", "#add-net", "#wifi-scan", "#found", "#to-network"].forEach((s) =>
+    $(s).classList.toggle("busy", on));
+  if (status) renderWifiSwitch();
+}
+
+function clearWifiSwitch() {
+  if (!wifiSwitchTimer) return;
+  clearTimeout(wifiSwitchTimer);
+  wifiSwitchTimer = null;
+}
+
+// Leaving setup mode closes the access point under this page, so the answer may never come back.
+async function switchToNetwork() {
+  clearWifiSwitch();
+  try {
+    await post("/api/mode", { mode: "network" });
+  } catch (e) {
+    // the access point closing cuts the connection before the box can answer
+  }
+}
+
+function wifiTryFailed(ssid, why) {
+  setWifiBusy(false);
+  wifiMsg(`${ssid}: ${why}`, "bad");
+}
+
+function wifiTryJoined(ssid, ip) {
+  setWifiBusy(false);
+  loadNetworks().catch(() => {});
+  if (status?.mode !== "setup") {
+    wifiMsg(`joined ${ssid} (${ip}); saved`, "good");
+    return;
+  }
+  const el = wifiMsg(`joined ${ssid} (${ip}); saved. switching to network mode in 3 s · `, "good");
+  const stay = document.createElement("a");
+  stay.textContent = "stay in setup";
+  stay.onclick = () => {
+    clearWifiSwitch();
+    wifiMsg("stored; switch to network mode when you are ready", "good");
+  };
+  el.appendChild(stay);
+  clearWifiSwitch();
+  wifiSwitchTimer = setTimeout(switchToNetwork, 3000);
+}
+
+// The phone app's pair of endpoints: try once from the box's radio, store only if it joins. The access point
+// follows the station's channel, so the phone can drop for a moment; keep asking until the probe settles.
+async function tryWifiNetwork() {
+  const ssid = newSsid, pass = newPass;
+  if (!ssid) {
+    wifiMsg("network name is empty", "bad");
+    return;
+  }
+  setWifiBusy(true);
+  wifiMsg(`trying ${ssid}…`);
+  let postError = null;
+  try {
+    await post("/api/wifi/try", { ssid, pass });
+  } catch (e) {
+    postError = e;  // the reply can be lost when the access point changes channel, while the try still runs
+  }
+  for (let i = 0; i < 60; i++) {
+    await sleep(500);
+    let r;
+    try {
+      r = await api("/api/wifi/try");
+    } catch (e) {
+      continue;  // the phone is rejoining the access point on its new channel
+    }
+    if (r.state === "joining" && r.ssid === ssid) continue;
+    if (r.state === "joined" && r.ssid === ssid) {
+      newSsid = newPass = "";
+      wifiTryJoined(ssid, r.ip);
+      return;
+    }
+    if (r.state === "failed" && r.ssid === ssid) {
+      wifiTryFailed(ssid, r.reason || "not joined");
+      return;
+    }
+    if (postError) {
+      wifiTryFailed(ssid, postError.message || String(postError));
+      return;
+    }
+  }
+  wifiTryFailed(ssid, "no answer from the box; check the network list, it may have joined");
+}
+
 editable($("#w-ssid"), "network", () => newSsid, (v) => (newSsid = v));
 editable($("#w-pass"), "password", () => newPass, (v) => (newPass = v), true);
 $("#add-net").onclick = async () => {
-  try {
-    await post("/api/wifi", { ssid: newSsid, pass: newPass });
-    newSsid = newPass = "";
-    $("#wifi-msg").textContent = "stored; the box joins it in network mode";
-  } catch (e) {
-    $("#wifi-msg").textContent = e.message;
+  if (document.activeElement?.tagName === "INPUT") document.activeElement.blur();
+  if (wifiTrying) return;
+  if (!newSsid) {
+    wifiMsg("network name is empty", "bad");
+    return;
   }
-  loadNetworks();
+  // Network mode is already joining: the try endpoint answers 409 there, so only store it for the next time.
+  if (status?.mode === "network") {
+    try {
+      await post("/api/wifi", { ssid: newSsid, pass: newPass });
+      newSsid = newPass = "";
+      wifiMsg("stored; the box tries it the next time it looks for a network");
+      loadNetworks().catch(() => {});
+    } catch (e) {
+      wifiMsg(e.message, "bad");
+    }
+    return;
+  }
+  await tryWifiNetwork();
 };
 
 // A stored network is only used in network mode, so the switch sits under the list whenever one is stored. It asks in
 // the page: the captive-portal browser a phone opens this from can swallow a native confirm(), leaving a dead tap.
 function renderWifiSwitch() {
-  const on = !!status && networks.length > 0 && status.mode !== "network";
+  if (wifiSwitchTimer && status && status.mode !== "setup") clearWifiSwitch();
+  const on = !!status && !wifiTrying && networks.length > 0 && status.mode !== "network";
   $("#to-network").hidden = !on;
   if (!on) {
     $("#to-network-ask").hidden = true;
@@ -680,17 +795,14 @@ function renderWifiSwitch() {
   $("#to-network-url").href = boxUrl();
 }
 
-$("#to-network").onclick = () => ($("#to-network-ask").hidden = false);
-$("#to-network-cancel").onclick = () => ($("#to-network-ask").hidden = true);
-
-// Leaving setup mode closes the access point under this page, so the answer may never come back.
-$("#to-network-go").onclick = async () => {
-  try {
-    await post("/api/mode", { mode: "network" });
-  } catch (e) {
-    // the access point closing cuts the connection before the box can answer
-  }
+$("#to-network").onclick = () => {
+  const waiting = !!wifiSwitchTimer;
+  clearWifiSwitch();
+  if (waiting) wifiMsg("stored; switch to network mode when you are ready", "good");
+  $("#to-network-ask").hidden = false;
 };
+$("#to-network-cancel").onclick = () => ($("#to-network-ask").hidden = true);
+$("#to-network-go").onclick = switchToNetwork;
 
 // What is around the box: POST starts the scan, GET reports it done and carries the list (strongest first).
 async function scanWifi() {
@@ -701,12 +813,12 @@ async function scanWifi() {
     for (let i = 0; i < 40; i++) {
       const r = await api("/api/wifi/scan");
       if (r.state !== "scanning") return renderFound(r);
-      await new Promise((ok) => setTimeout(ok, 500));
+      await sleep(500);
     }
     found.innerHTML = "<li>the scan did not finish; try again</li>";
   } catch (e) {
     found.innerHTML = "";  // Network mode: the box answered why it will not scan
-    $("#wifi-msg").textContent = e.message;
+    wifiMsg(e.message, "bad");
   }
 }
 
@@ -728,7 +840,7 @@ $("#wifi-scan").onclick = scanWifi;
 
 $("#wifi-copy").onclick = async () => {
   const url = boxUrl();
-  $("#wifi-msg").textContent = (await copyText(url)) ? "address copied" : `copy it by hand: ${url}`;
+  wifiMsg((await copyText(url)) ? "address copied" : `copy it by hand: ${url}`);
 };
 
 function esc(s) {
