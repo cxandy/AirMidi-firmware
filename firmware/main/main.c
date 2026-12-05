@@ -79,26 +79,23 @@ static void on_button(int key, button_event_t ev) {
     xQueueSend(button_events, &e, 0);
 }
 
-// Survives the restart a mode change can cause (not a power-on): the mode Setup returns to, and a panel hold that
-// needed the other mode first (BLE hold from Network: pair once BLE is up; NET hold from Play: check for an update
-// once Wi-Fi has joined).
+// Survives the restart a settings change can cause (not a power-on): a panel hold that needed another mode first
+// (BLE hold from Network: pair once BLE is up; NET hold from Play: check for an update once Wi-Fi has joined).
 typedef enum { AFTER_NOTHING, AFTER_PAIR, AFTER_UPDATE } after_restart_t;
 #define KEPT_MAGIC 0xA1D1B0B0u
 static RTC_NOINIT_ATTR struct {
     uint32_t magic;
-    uint8_t before_setup;  // airmidi_mode_t
-    uint8_t after;         // after_restart_t
+    uint8_t after;  // after_restart_t
 } kept;
 
 static void kept_check(void) {
-    if (kept.magic != KEPT_MAGIC || kept.before_setup >= AIRMIDI_MODE_COUNT || kept.before_setup == AIRMIDI_MODE_SETUP)
-        kept.before_setup = AIRMIDI_MODE_PLAY, kept.after = AFTER_NOTHING;
+    if (kept.magic != KEPT_MAGIC) kept.after = AFTER_NOTHING;
     kept.magic = KEPT_MAGIC;
 }
 
-// BLE shares the radio with Wi-Fi and costs network MIDI ~16 ms of latency (measured), so Network mode runs
-// without it unless the setting asks for it.
-static bool ble_wanted(const settings_t *s) { return s->mode != AIRMIDI_MODE_NETWORK || s->ble_in_network; }
+// The mode net.c and the LEDs are in, as of the last apply; a settings save that leaves it alone does not restart
+// the access point under the page.
+static airmidi_mode_t applied_mode = AIRMIDI_MODE_COUNT;
 
 // Network MIDI 2.0 and RTP-MIDI, the first time the box is in Network mode (their sessions take ~45 KB that Play
 // mode never needs; the S3 runs short of RAM otherwise).
@@ -109,31 +106,68 @@ static void start_network_midi(void) {
     rtp_midi_start(s.name);
 }
 
-// Switch mode now and remember it for the next boot. Starting or stopping BLE needs a restart (NimBLE does not
-// come back cleanly after a deinit), so a switch that changes it saves and restarts.
-static void set_mode(airmidi_mode_t mode) {
-    settings_t s;
-    nvs_settings_get(&s);
-    if (s.mode != mode) {
-        if (mode == AIRMIDI_MODE_SETUP) kept.before_setup = s.mode;  // the panel's STP tap goes back to it
-        s.mode = mode;
-        nvs_settings_set(&s);
+// Put the three switches into effect without restarting: join or leave Wi-Fi, start network MIDI the first time,
+// advertise slowly outside Play, and open or close Setup's pairing window.
+static void apply_settings(const settings_t *s) {
+    airmidi_mode_t mode = settings_mode(s);
+    if (mode != applied_mode) {
+        ESP_LOGI(TAG, "mode: %s", airmidi_mode_name(mode));
+        net_set_mode(mode);
+        applied_mode = mode;
     }
-    ESP_LOGI(TAG, "mode: %s", airmidi_mode_name(mode));
-    if (ble_wanted(&s) != ble_running) {
-        ESP_LOGI(TAG, "BLE %s: restarting", ble_running ? "off" : "on");
-        panic();
-        vTaskDelay(pdMS_TO_TICKS(300));
-        esp_restart();
-    }
-    net_set_mode(mode);
     if (mode == AIRMIDI_MODE_NETWORK) start_network_midi();
     if (ble_running) ble_midi_set_slow_advertising(mode != AIRMIDI_MODE_PLAY);
-    // Setup mode is the pairing window for phones (ble_config.h): open while in it, shut on the way out.
+    // Setup is the pairing window for phones (ble_config.h): open while in it, shut on the way out.
     if (mode == AIRMIDI_MODE_SETUP)
         ble_config_set_window(BLE_CONFIG_WINDOW_FOREVER);
     else if (ble_config_window_left() == BLE_CONFIG_WINDOW_FOREVER)
         ble_config_set_window(0);
+}
+
+// The API saved a new settings set; apply what does not need the restart it decided against.
+static void apply_saved(void) {
+    settings_t s;
+    nvs_settings_get(&s);
+    apply_settings(&s);
+}
+
+// Save a settings set and either restart (a caller that has a reply to send does that itself) or apply it now.
+static void save_settings(settings_t *s) {
+    settings_t old;
+    nvs_settings_get(&old);
+    if (nvs_settings_set(s) != ESP_OK) return;
+    if (settings_needs_restart(&old, s)) {
+        ESP_LOGI(TAG, "settings need a restart");
+        panic();
+        vTaskDelay(pdMS_TO_TICKS(300));
+        esp_restart();
+        return;
+    }
+    apply_settings(s);
+}
+
+// A mode is a preset over the three switches: Play is bluetooth only, Network is network only, Setup keeps the
+// radios as they are. The panel keys, the console and /api/mode speak in these.
+static void set_mode(airmidi_mode_t mode) {
+    settings_t s;
+    nvs_settings_get(&s);
+    s.setup = mode == AIRMIDI_MODE_SETUP;
+    if (mode == AIRMIDI_MODE_PLAY) {
+        s.ble = true;
+        s.network = false;
+    } else if (mode == AIRMIDI_MODE_NETWORK) {
+        s.ble = false;
+        s.network = true;
+    }
+    save_settings(&s);
+}
+
+static void set_setup(bool on) {
+    settings_t s;
+    nvs_settings_get(&s);
+    if (s.setup == on) return;
+    s.setup = on;
+    save_settings(&s);
 }
 
 // The BLE config service answers with the same API as the web page.
@@ -143,7 +177,7 @@ static ble_config_reply_t ble_api(const char *method, const char *path, const ch
 }
 
 // Console 'E': the ESP-NOW cable on or off (for boxes without the web UI at hand). Restarts: the radio's state at
-// boot depends on it.
+// boot depends on it. In Setup it stays off until Setup is left.
 static void toggle_espnow(void) {
     settings_t s;
     nvs_settings_get(&s);
@@ -158,7 +192,7 @@ static void toggle_espnow(void) {
 static airmidi_mode_t current_mode(void) {
     settings_t s;
     nvs_settings_get(&s);
-    return s.mode;
+    return settings_mode(&s);
 }
 
 // ---- panel (rev B) --------------------------------------------------------------------------------------------
@@ -229,7 +263,7 @@ static void update_poll(void) {
 
 // The pairing window for a new phone (ble_config.h), as the web page's "add a phone" opens it.
 static void pair(void) {
-    if (ble_config_window_left() == BLE_CONFIG_WINDOW_FOREVER) return;  // Setup mode: open already
+    if (ble_config_window_left() == BLE_CONFIG_WINDOW_FOREVER) return;  // Setup: open already
     ESP_LOGI(TAG, "pairing window open for 2 min");
     ble_config_set_window(120);
 }
@@ -253,7 +287,7 @@ static void handle_panel(int key, button_event_t ev) {
     bool hold = ev == BUTTON_LONG;
     ESP_LOGI(TAG, "%s: %s", names[key], hold ? "hold" : "tap");
     switch (key) {
-        case PANEL_BLE:  // tap: BLE mode (Play); hold: pairing window, in BLE mode
+        case PANEL_BLE:  // tap: the Play preset; hold: pairing window, in BLE mode
             if (!hold) {
                 set_mode(AIRMIDI_MODE_PLAY);
             } else if (ble_running) {
@@ -264,9 +298,9 @@ static void handle_panel(int key, button_event_t ev) {
                 set_mode(AIRMIDI_MODE_PLAY);  // restarts: BLE comes on
             }
             break;
-        case PANEL_NET:  // tap: Network mode; hold: check for an update, in Network mode
+        case PANEL_NET:  // tap: the Network preset; hold: check for an update over the network
             if (hold) {
-                if (mode != AIRMIDI_MODE_NETWORK) kept.after = AFTER_UPDATE;  // in case the switch restarts
+                kept.after = AFTER_UPDATE;  // in case the preset restarts the box (it turns Bluetooth off)
                 set_mode(AIRMIDI_MODE_NETWORK);
                 kept.after = AFTER_NOTHING;  // no restart: do it here
                 update_check();
@@ -274,11 +308,11 @@ static void handle_panel(int key, button_event_t ev) {
                 set_mode(AIRMIDI_MODE_NETWORK);
             }
             break;
-        case PANEL_STP:  // tap: Setup mode, again: back to the mode before; hold: MIDI-CI scan
+        case PANEL_STP:  // tap: Setup, again: back to the radios it was on; hold: MIDI-CI scan
             if (hold) {
                 ci_scan(false);
             } else {
-                set_mode(mode == AIRMIDI_MODE_SETUP ? (airmidi_mode_t)kept.before_setup : AIRMIDI_MODE_SETUP);
+                set_setup(mode != AIRMIDI_MODE_SETUP);
             }
             break;
         case PANEL_PWR:  // tap: battery bar; hold: off
@@ -350,8 +384,11 @@ static void handle_button(button_event_t ev) {
             ESP_LOGI(TAG, "button: short press, MIDI-CI scan");
             ci_scan(false);
             break;
-        case BUTTON_LONG:  // Play <-> Network; from Setup back to Play
-            set_mode(current_mode() == AIRMIDI_MODE_PLAY ? AIRMIDI_MODE_NETWORK : AIRMIDI_MODE_PLAY);
+        case BUTTON_LONG:  // Play <-> Network; in Setup, back to the radios it was on
+            if (current_mode() == AIRMIDI_MODE_SETUP)
+                set_setup(false);
+            else
+                set_mode(current_mode() == AIRMIDI_MODE_PLAY ? AIRMIDI_MODE_NETWORK : AIRMIDI_MODE_PLAY);
             break;
         case BUTTON_VERY_LONG:
             set_mode(AIRMIDI_MODE_SETUP);
@@ -427,25 +464,31 @@ void app_main(void) {
     settings_ok = nvs_settings_init() == ESP_OK;
     settings_t s;
     nvs_settings_get(&s);
+    airmidi_mode_t mode = settings_mode(&s);
 
     bus_start(s.sysex_timeout_ms);
     usb_midi_start(s.name);  // S3: the console moves to USB from here on
     uart_midi_start(s.trs_out);
     ci_start();
-    ble_running = ble_wanted(&s);
+    ble_running = settings_ble_on(&s);
     if (ble_running) ble_midi_start(s.name, s.ble_device);
-    net_keep_radio_on(s.espnow);  // ESP-NOW needs the radio in Play mode too
-    net_start(s.mode, s.name);
-    if (s.espnow) espnow_midi_start(s.name, s.espnow_group);
-    if (ble_running) ble_midi_set_slow_advertising(s.mode != AIRMIDI_MODE_PLAY);
-    if (s.mode == AIRMIDI_MODE_NETWORK) start_network_midi();
-    api_init(&(api_hooks_t){.set_mode = set_mode, .web_dropped = webui_ws_dropped});
+    bool espnow_on = s.espnow && mode != AIRMIDI_MODE_SETUP;  // Setup runs only its access point
+    net_keep_radio_on(espnow_on);                             // ESP-NOW needs the radio in Play mode too
+    net_start(mode, s.name);
+    applied_mode = mode;
+    if (espnow_on) espnow_midi_start(s.name, s.espnow_group);
+    if (ble_running) ble_midi_set_slow_advertising(mode != AIRMIDI_MODE_PLAY);
+    if (mode == AIRMIDI_MODE_NETWORK) start_network_midi();
+    api_init(&(api_hooks_t){.set_mode = set_mode,
+                            .needs_restart = settings_needs_restart,
+                            .apply_saved = apply_saved,
+                            .web_dropped = webui_ws_dropped});
     webui_start();
     ble_config_start(ble_api);
     // Pairing window for a new phone: Setup mode, or 2 min after the box was switched on or reset by hand (not after
     // its own restarts, which a mode change or a settings change causes).
     esp_reset_reason_t why = esp_reset_reason();
-    if (s.mode == AIRMIDI_MODE_SETUP)
+    if (mode == AIRMIDI_MODE_SETUP)
         ble_config_set_window(BLE_CONFIG_WINDOW_FOREVER);
     else if (why == ESP_RST_POWERON || why == ESP_RST_EXT)
         ble_config_set_boot_window(120);
@@ -502,7 +545,7 @@ void app_main(void) {
         if (c == 'i') ota_boot_report();  // which slot runs, its OTA state, core dump
         if (c == 'P') set_mode(AIRMIDI_MODE_PLAY);
         if (c == 'N') set_mode(AIRMIDI_MODE_NETWORK);
-        if (c == 'S') set_mode(AIRMIDI_MODE_SETUP);
+        if (c == 'S') set_setup(true);
         if (c == 'd') ci_scan(false);  // MIDI-CI scan ('D': read everything again)
         if (c == 'D') ci_scan(true);
         if (c == 'm') xTaskCreate(inject_task, "inject", 2048, NULL, 5, NULL);

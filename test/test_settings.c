@@ -12,11 +12,12 @@ static void test_defaults_are_valid(void) {
     settings_t s;
     settings_defaults(&s, mac);
     TEST_ASSERT_EQUAL_STRING("airmidi-7530", s.name);
-    TEST_ASSERT_EQUAL(AIRMIDI_MODE_PLAY, s.mode);
-    TEST_ASSERT_EQUAL(500, s.sysex_timeout_ms);
-    TEST_ASSERT_FALSE(s.ble_in_network);
-    TEST_ASSERT_EQUAL_STRING("", s.ble_device);  // connects to nothing until told
+    TEST_ASSERT_TRUE(s.ble);
+    TEST_ASSERT_FALSE(s.network);
     TEST_ASSERT_FALSE(s.espnow);
+    TEST_ASSERT_FALSE(s.setup);
+    TEST_ASSERT_EQUAL(500, s.sysex_timeout_ms);
+    TEST_ASSERT_EQUAL_STRING("", s.ble_device);  // connects to nothing until told
     TEST_ASSERT_EQUAL_STRING("airmidi", s.espnow_group);
     TEST_ASSERT_EQUAL(TRS_TYPE_A, s.trs_out);
     TEST_ASSERT_NULL(settings_check(&s));
@@ -42,19 +43,68 @@ static void test_name_rules(void) {
     TEST_ASSERT_NULL(settings_check(&s));
 }
 
-static void test_mode_and_timeout_ranges(void) {
+static void test_timeout_range(void) {
     settings_t s;
     settings_defaults(&s, mac);
-    s.mode = AIRMIDI_MODE_COUNT;
-    TEST_ASSERT_NOT_NULL(settings_check(&s));
-    s.mode = AIRMIDI_MODE_SETUP;
-    TEST_ASSERT_NULL(settings_check(&s));
     s.sysex_timeout_ms = SETTINGS_SYSEX_TIMEOUT_MIN - 1;
     TEST_ASSERT_NOT_NULL(settings_check(&s));
     s.sysex_timeout_ms = SETTINGS_SYSEX_TIMEOUT_MAX + 1;
     TEST_ASSERT_NOT_NULL(settings_check(&s));
     s.sysex_timeout_ms = SETTINGS_SYSEX_TIMEOUT_MAX;
     TEST_ASSERT_NULL(settings_check(&s));
+}
+
+// The three switches add up to the mode net.c runs in; Setup wins over Network, and forces BLE on for pairing.
+static void test_switches_make_a_mode(void) {
+    settings_t s;
+    settings_defaults(&s, mac);
+    TEST_ASSERT_EQUAL(AIRMIDI_MODE_PLAY, settings_mode(&s));
+    TEST_ASSERT_TRUE(settings_ble_on(&s));
+    s.ble = false;  // a wired-only box
+    TEST_ASSERT_FALSE(settings_ble_on(&s));
+    s.network = true;
+    TEST_ASSERT_EQUAL(AIRMIDI_MODE_NETWORK, settings_mode(&s));
+    s.ble = true;
+    TEST_ASSERT_TRUE(settings_ble_on(&s));
+    s.setup = true;
+    TEST_ASSERT_EQUAL(AIRMIDI_MODE_SETUP, settings_mode(&s));
+    TEST_ASSERT_TRUE(settings_ble_on(&s));
+}
+
+static void test_restart_rules(void) {
+    settings_t a, b, c;
+    settings_defaults(&a, mac);
+    b = a;
+    TEST_ASSERT_FALSE(settings_needs_restart(&a, &b));
+    b.network = true;  // joins and leaves Wi-Fi live
+    TEST_ASSERT_FALSE(settings_needs_restart(&a, &b));
+    b.setup = true;
+    TEST_ASSERT_FALSE(settings_needs_restart(&a, &b));  // BLE is already on in both
+    b.ble = false;                                      // forced on by setup: no effect on the stack
+    TEST_ASSERT_FALSE(settings_needs_restart(&a, &b));
+    b.setup = false;  // BLE has to go off: restart
+    TEST_ASSERT_TRUE(settings_needs_restart(&a, &b));
+    b = a;
+    b.espnow = true;
+    TEST_ASSERT_TRUE(settings_needs_restart(&a, &b));
+    c = b;
+    c.setup = true;  // Setup runs no ESP-NOW: entering it has to stop the task
+    TEST_ASSERT_TRUE(settings_needs_restart(&b, &c));
+    c.setup = false;  // and leaving it has to start the task again
+    TEST_ASSERT_TRUE(settings_needs_restart(&b, &c));
+    b = a;
+    b.ble = false;
+    b.network = true;
+    TEST_ASSERT_TRUE(settings_needs_restart(&a, &b));  // Bluetooth goes off
+    b = a;
+    strcpy(b.name, "other");
+    TEST_ASSERT_TRUE(settings_needs_restart(&a, &b));
+    b = a;
+    b.sysex_timeout_ms = 750;
+    TEST_ASSERT_TRUE(settings_needs_restart(&a, &b));
+    b = a;
+    strcpy(b.espnow_group, "other");
+    TEST_ASSERT_TRUE(settings_needs_restart(&a, &b));
 }
 
 // The BLE device to connect to: empty (none), "*" (any), or a name as advertised, which may have spaces.
@@ -117,7 +167,9 @@ int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_defaults_are_valid);
     RUN_TEST(test_name_rules);
-    RUN_TEST(test_mode_and_timeout_ranges);
+    RUN_TEST(test_timeout_range);
+    RUN_TEST(test_switches_make_a_mode);
+    RUN_TEST(test_restart_rules);
     RUN_TEST(test_ble_device_rules);
     RUN_TEST(test_espnow_group_rules);
     RUN_TEST(test_mode_names);

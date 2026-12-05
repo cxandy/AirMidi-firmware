@@ -56,7 +56,7 @@ static esp_err_t serve_file(httpd_req_t *req) {
 
 // While the setup access point is up, a name that does not exist here is a phone's connectivity check (iOS asks
 // for captive.apple.com/hotspot-detect.html, Android for connectivitycheck.gstatic.com/generate_204): send it to
-// the setup page instead of a 404, and the phone opens that page by itself. In Network mode a 404 stays a 404.
+// the setup page instead of a 404, and the phone opens that page by itself. With the network switch on a 404 stays one.
 static esp_err_t portal_redirect(httpd_req_t *req, httpd_err_code_t err) {
     if (net_state() != NET_AP) {
         httpd_resp_set_status(req, "404 Not Found");

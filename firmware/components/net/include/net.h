@@ -29,12 +29,12 @@ esp_err_t net_add_network(const char *ssid, const char *pass);
 esp_err_t net_remove_network(const char *ssid);
 
 // Announce an extra mDNS service (e.g. _http._tcp on port 80) for as long as Wi-Fi is up.
-// Keep the Wi-Fi radio on in Play mode too, without joining anything (ESP-NOW). Call before net_start().
+// Keep the Wi-Fi radio on with the network switch off too, without joining anything (ESP-NOW). Call before net_start().
 void net_keep_radio_on(bool on);
 
-// Setup from a phone (api: /api/wifi/scan, /api/wifi/try). Both work in Play and Setup mode: in Play mode the radio
-// comes on for the scan or the attempt and goes off again, so a phone on BLE never needs Setup mode. In Network
-// mode the box is busy joining: both answer ESP_ERR_INVALID_STATE.
+// Setup from a phone (api: /api/wifi/scan, /api/wifi/try). Both work with the network switch off: the radio comes on
+// for the scan or the attempt and goes off again, so a phone on BLE never needs Setup. With the network switch on
+// the box is busy joining: both answer ESP_ERR_INVALID_STATE.
 #define NET_SCAN_MAX 20
 typedef struct {
     char ssid[33];
@@ -59,15 +59,15 @@ typedef struct {
 esp_err_t net_scan_start(void);
 // Networks found by the last scan, strongest first, one entry per name (hidden ones left out).
 int net_scan_results(net_found_t *out, int max);
-// Join ssid with pass once; on success the network is stored (newest first) and the box leaves it again, staying
-// in its mode. Follow it with net_probe().
+// Join ssid with pass once; on success the network is stored (newest first) and the box leaves it again, leaving
+// the radio switches as they are. Follow it with net_probe().
 esp_err_t net_try_network(const char *ssid, const char *pass);
 void net_probe(net_probe_t *out);
 const char *net_probe_state_name(net_probe_state_t s);
 
-// The channel the radio has to stay on: the access point the box is joined to (Network mode) or the box's own
-// access point (Setup mode), so ESP-NOW does not hop and move either of them. 0: the radio is free to look for its
-// peers (Play mode).
+// The channel the radio has to stay on: the access point the box is joined to (network switch on) or the box's own
+// access point (Setup), so ESP-NOW does not hop and move either of them. 0: the radio is free to look for its peers
+// (network switch off).
 uint8_t net_ap_channel(void);
 
 // True once SNTP has set the clock (wall-clock time).

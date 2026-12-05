@@ -110,7 +110,12 @@ static api_reply_t get_status(const req_t *q) {
     cJSON_AddStringToObject(r, "board", board()->name);
     cJSON_AddNumberToObject(r, "uptime_ms", (double)(esp_timer_get_time() / 1000));
     cJSON_AddStringToObject(r, "reset_reason", ota_reset_reason());
-    cJSON_AddStringToObject(r, "mode", airmidi_mode_name(s.mode));
+    cJSON_AddStringToObject(r, "mode", airmidi_mode_name(settings_mode(&s)));  // derived, for older clients
+    cJSON *links = cJSON_AddObjectToObject(r, "links");
+    cJSON_AddBoolToObject(links, "ble", s.ble);
+    cJSON_AddBoolToObject(links, "network", s.network);
+    cJSON_AddBoolToObject(links, "espnow", s.espnow);
+    cJSON_AddBoolToObject(links, "setup", s.setup);
     cJSON_AddNumberToObject(r, "heap", esp_get_free_heap_size());
 
     cJSON *w = cJSON_AddObjectToObject(r, "wifi");
@@ -282,7 +287,7 @@ static api_reply_t get_ble(const req_t *q) {
 }
 
 static api_reply_t post_ble_scan(const req_t *q) {
-    if (!ble_midi_ready()) return error(409, "Bluetooth is off in this mode");
+    if (!ble_midi_ready()) return error(409, "the Bluetooth switch is off");
     ble_midi_scan_list();
     return empty(200);
 }
@@ -292,11 +297,13 @@ static api_reply_t post_ble_scan(const req_t *q) {
 static cJSON *settings_json(const settings_t *s) {
     cJSON *r = cJSON_CreateObject();
     cJSON_AddStringToObject(r, "name", s->name);
-    cJSON_AddStringToObject(r, "mode", airmidi_mode_name(s->mode));
-    cJSON_AddNumberToObject(r, "sysex_timeout_ms", s->sysex_timeout_ms);
-    cJSON_AddBoolToObject(r, "ble_in_network", s->ble_in_network);
-    cJSON_AddStringToObject(r, "ble_device", s->ble_device);
+    cJSON_AddStringToObject(r, "mode", airmidi_mode_name(settings_mode(s)));  // derived, for older clients
+    cJSON_AddBoolToObject(r, "ble", s->ble);
+    cJSON_AddBoolToObject(r, "network", s->network);
     cJSON_AddBoolToObject(r, "espnow", s->espnow);
+    cJSON_AddBoolToObject(r, "setup", s->setup);
+    cJSON_AddNumberToObject(r, "sysex_timeout_ms", s->sysex_timeout_ms);
+    cJSON_AddStringToObject(r, "ble_device", s->ble_device);
     cJSON_AddStringToObject(r, "espnow_group", s->espnow_group);
     cJSON_AddStringToObject(r, "trs_out", trs_type_name(s->trs_out));
     return r;
@@ -307,6 +314,8 @@ static api_reply_t get_settings(const req_t *q) {
     nvs_settings_get(&s);
     return ok(settings_json(&s));
 }
+
+static void apply_saved_then(int arg) { hooks.apply_saved(); }
 
 // Takes the full settings object; changing the name restarts the box (BLE name, mDNS host, access point).
 static api_reply_t post_settings(const req_t *q) {
@@ -323,8 +332,17 @@ static api_reply_t post_settings(const req_t *q) {
         if (strlen(name->valuestring) > SETTINGS_NAME_MAX) s.name[0] = 0;  // fails the check below
     }
     if (cJSON_IsNumber(timeout)) s.sysex_timeout_ms = timeout->valuedouble > 65535 ? 0 : timeout->valueint;
-    const cJSON *ble_net = cJSON_GetObjectItem(in, "ble_in_network");
-    if (cJSON_IsBool(ble_net)) s.ble_in_network = cJSON_IsTrue(ble_net);
+    const cJSON *ble = cJSON_GetObjectItem(in, "ble");
+    if (cJSON_IsBool(ble)) s.ble = cJSON_IsTrue(ble);
+    else {
+        // v0.2's name for the Bluetooth switch, kept for one release so an old app can still turn it on and off.
+        const cJSON *alias = cJSON_GetObjectItem(in, "ble_in_network");
+        if (cJSON_IsBool(alias)) s.ble = cJSON_IsTrue(alias);
+    }
+    const cJSON *network = cJSON_GetObjectItem(in, "network");
+    if (cJSON_IsBool(network)) s.network = cJSON_IsTrue(network);
+    const cJSON *setup = cJSON_GetObjectItem(in, "setup");
+    if (cJSON_IsBool(setup)) s.setup = cJSON_IsTrue(setup);
     const cJSON *dev = cJSON_GetObjectItem(in, "ble_device");
     if (cJSON_IsString(dev)) {
         memset(s.ble_device, 0, sizeof s.ble_device);
@@ -350,14 +368,16 @@ static api_reply_t post_settings(const req_t *q) {
     if (nvs_settings_set(&s) != ESP_OK) return error(500, "could not store");
     if (strcmp(s.ble_device, old.ble_device)) ble_midi_set_device(s.ble_device);  // applies without a restart
     if (s.trs_out != old.trs_out) uart_midi_set_out_type(s.trs_out);              // so does this
-    bool restart = strcmp(s.name, old.name) != 0 || s.sysex_timeout_ms != old.sysex_timeout_ms ||
-                   s.espnow != old.espnow || strcmp(s.espnow_group, old.espnow_group) ||
-                   (s.mode == AIRMIDI_MODE_NETWORK && s.ble_in_network != old.ble_in_network);
+    bool restart = hooks.needs_restart(&old, &s);
     cJSON *r = cJSON_CreateObject();
     cJSON_AddItemToObject(r, "settings", settings_json(&s));
     cJSON_AddBoolToObject(r, "restart", restart);
-    if (restart) restart_after(500);  // the reply goes out first
-    return ok(r);
+    api_reply_t rep = ok(r);
+    if (restart)
+        restart_after(500);  // the reply goes out first
+    else
+        rep.then = apply_saved_then, rep.then_arg = 0;  // join or leave Wi-Fi once this reply has gone out
+    return rep;
 }
 
 static void switch_mode(int m) { hooks.set_mode((airmidi_mode_t)m); }
@@ -407,7 +427,8 @@ static api_reply_t delete_wifi(const req_t *q) {
 static api_reply_t wifi_busy_error(esp_err_t e) {
     if (e == ESP_ERR_INVALID_STATE)
         return error(409, net_state() == NET_JOINING || net_state() == NET_CONNECTED
-                              ? "the box is in Network mode: switch to Play or Setup to scan or try a network"
+                              ? "the box is joining a network: turn the network switch off or enter setup to "
+                                "scan or try one"
                               : "a scan or a try is already running");
     return error(500, esp_err_to_name(e));
 }

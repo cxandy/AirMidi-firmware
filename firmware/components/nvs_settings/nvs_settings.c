@@ -12,16 +12,17 @@
 static const char *TAG = "settings";
 
 #define NAMESPACE "airmidi"
-#define SCHEMA 5  // bump when a field is added or changes meaning; add a step to migrate()
+#define SCHEMA 6  // bump when a field is added or changes meaning; add a step to migrate()
 
 static settings_t current;
 static SemaphoreHandle_t lock;
 
 static esp_err_t write_all(nvs_handle_t h, const settings_t *s) {
     esp_err_t e = nvs_set_str(h, "name", s->name);
-    if (!e) e = nvs_set_u8(h, "mode", (uint8_t)s->mode);
+    if (!e) e = nvs_set_u8(h, "ble", s->ble);
+    if (!e) e = nvs_set_u8(h, "network", s->network);
+    if (!e) e = nvs_set_u8(h, "setup", s->setup);
     if (!e) e = nvs_set_u16(h, "sysex_to", s->sysex_timeout_ms);
-    if (!e) e = nvs_set_u8(h, "ble_net", s->ble_in_network);
     if (!e) e = nvs_set_str(h, "ble_dev", s->ble_device);
     if (!e) e = nvs_set_u8(h, "espnow", s->espnow);
     if (!e) e = nvs_set_str(h, "espnow_grp", s->espnow_group);
@@ -43,6 +44,15 @@ static void migrate(nvs_handle_t h, uint8_t from) {
             /* fall through */
         case 4:  // schema 5 added trs_out; its default (Type A) needs no key
             /* fall through */
+        case 5: {  // schema 6 replaced mode + ble_net with ble, network and setup: one switch per radio
+            uint8_t mode = AIRMIDI_MODE_PLAY, ble_net = 0;
+            nvs_get_u8(h, "mode", &mode);      // absent on a store that never had one: the default is Play
+            nvs_get_u8(h, "ble_net", &ble_net);
+            nvs_set_u8(h, "ble", mode == AIRMIDI_MODE_NETWORK ? ble_net : 1);
+            nvs_set_u8(h, "network", mode == AIRMIDI_MODE_NETWORK);
+            nvs_set_u8(h, "setup", mode == AIRMIDI_MODE_SETUP);
+            break;
+        }
         default:
             break;
     }
@@ -81,13 +91,14 @@ esp_err_t nvs_settings_init(void) {
         }
         size_t len = sizeof s.name;
         nvs_get_str(h, "name", s.name, &len);  // missing keys keep their defaults
-        uint8_t mode = s.mode;
-        nvs_get_u8(h, "mode", &mode);
-        s.mode = (airmidi_mode_t)mode;
+        uint8_t ble = s.ble, network = s.network, setup = s.setup;
+        nvs_get_u8(h, "ble", &ble);
+        nvs_get_u8(h, "network", &network);
+        nvs_get_u8(h, "setup", &setup);
+        s.ble = ble != 0;
+        s.network = network != 0;
+        s.setup = setup != 0;
         nvs_get_u16(h, "sysex_to", &s.sysex_timeout_ms);
-        uint8_t ble_net = s.ble_in_network;
-        nvs_get_u8(h, "ble_net", &ble_net);
-        s.ble_in_network = ble_net;
         len = sizeof s.ble_device;
         nvs_get_str(h, "ble_dev", s.ble_device, &len);
         uint8_t espnow = s.espnow;
@@ -106,8 +117,9 @@ esp_err_t nvs_settings_init(void) {
     }
     nvs_close(h);
     current = s;
-    ESP_LOGI(TAG, "name %s, mode %s, SysEx timeout %u ms, BLE in network mode %s", s.name, airmidi_mode_name(s.mode),
-             s.sysex_timeout_ms, s.ble_in_network ? "on" : "off");
+    ESP_LOGI(TAG, "name %s, bluetooth %s, network %s, esp-now %s%s, SysEx timeout %u ms", s.name,
+             s.ble ? "on" : "off", s.network ? "on" : "off", s.espnow ? "on" : "off", s.setup ? " (setup)" : "",
+             s.sysex_timeout_ms);
     return e;
 }
 

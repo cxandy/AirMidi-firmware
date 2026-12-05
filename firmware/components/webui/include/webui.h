@@ -1,4 +1,4 @@
-// The web UI and its JSON API on port 80 (http://<name>.local, or 192.168.4.1 in Setup mode). No login: it is
+// The web UI and its JSON API on port 80 (http://<name>.local, or 192.168.4.1 in Setup). No login: it is
 // meant for the local network, and the one dangerous thing it can do, installing firmware, only accepts images
 // signed with the project's key. The JSON endpoints are components/api's (call api_init() first); this serves the
 // page, firmware uploads, the core dump and the /ws control surface.

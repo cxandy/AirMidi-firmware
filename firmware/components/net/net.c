@@ -36,7 +36,7 @@ static bool wifi_running;
 static esp_timer_handle_t retry_timer;
 static bool radio_only;  // Play mode: Wi-Fi radio on (not joined) for ESP-NOW
 
-// Setup from a phone: a scan or one join attempt, outside Network mode (see net.h).
+// Setup from a phone: a scan or one join attempt with the network switch off (see net.h).
 #define PROBE_TIMEOUT_US (20 * 1000 * 1000)
 static portMUX_TYPE probe_lock = portMUX_INITIALIZER_UNLOCKED;
 static net_probe_t probe;
@@ -128,7 +128,7 @@ static void join_next(void) {
     network_t nets[NET_MAX_NETWORKS];
     int n = load(nets);
     if (!n) {
-        ESP_LOGW(TAG, "no networks stored: add one in Setup mode");
+        ESP_LOGW(TAG, "no networks stored: add one in setup");
         return;
     }
     const network_t *net = &nets[network_index % n];
@@ -216,7 +216,7 @@ void net_set_mode(airmidi_mode_t m) {
         network_index = 0, attempts = 0;
     } else if (m == AIRMIDI_MODE_SETUP) {
         wifi_config_t wc = {.ap = {.channel = AP_CHANNEL, .max_connection = 2, .authmode = WIFI_AUTH_OPEN}};
-        // Open on purpose: it exists only while the box is in Setup mode (8 s button press), so a phone can join
+        // Open on purpose: it exists only while Setup is on (8 s button press), so a phone can join
         // without a password to give it one. Firmware it accepts must be signed anyway.
         size_t len = strlen(host);  // host is at most 31 characters, the SSID field holds 32
         memcpy(wc.ap.ssid, host, len);
@@ -410,7 +410,7 @@ static void probe_cancel(void) {
     esp_timer_stop(probe_timer);
     memset(probe_pass, 0, sizeof probe_pass);
     probe_radio = false;  // net_set_mode stops the radio itself
-    set_probe(NET_PROBE_FAILED, "the box changed mode");
+    set_probe(NET_PROBE_FAILED, "the box changed its switches");
 }
 
 esp_err_t net_scan_start(void) {
@@ -483,7 +483,7 @@ uint8_t net_ap_channel(void) {
 
 // While the access point is up, every name resolves to the box: a phone that joins the open network reaches the
 // web UI at whatever address its captive-portal check asked for, and the portal's 302 (webui.c) sends it on to
-// the page. Outside Setup mode the socket is closed: a station's DNS is its router's job.
+// the page. Outside Setup the socket is closed: a station's DNS is its router's job.
 #define DNS_PORT 53
 #define DNS_AP_IP 0xC0A80401u  // 192.168.4.1 in host order, the form captive_dns_reply() takes
 #define DNS_STACK 3584

@@ -9,10 +9,11 @@
 extern "C" {
 #endif
 
+// What settings_mode() derives from the switches. Kept because net.c and older clients speak in modes.
 typedef enum {
-    AIRMIDI_MODE_PLAY,     // BLE + TRS, Wi-Fi off: lowest power and latency
-    AIRMIDI_MODE_NETWORK,  // Wi-Fi station + network MIDI + web UI, BLE still on
-    AIRMIDI_MODE_SETUP,    // own access point + web UI, for the first Wi-Fi join
+    AIRMIDI_MODE_PLAY,     // neither network nor setup: wires, and whichever radios are on
+    AIRMIDI_MODE_NETWORK,  // joining the saved Wi-Fi: network MIDI and the web page
+    AIRMIDI_MODE_SETUP,    // own access point + web page, for the first Wi-Fi join; BLE forced on
     AIRMIDI_MODE_COUNT
 } airmidi_mode_t;
 
@@ -29,15 +30,16 @@ typedef enum { TRS_TYPE_AUTO, TRS_TYPE_A, TRS_TYPE_B, TRS_TYPE_COUNT } trs_type_
 
 typedef struct {
     char name[SETTINGS_NAME_MAX + 1];
-    airmidi_mode_t mode;
+    // One switch per radio, independent of each other. Setup is an overlay on top of them: the box's own access
+    // point, which forces BLE on for pairing and wins over network until it is left.
+    bool ble;      // BLE MIDI, the phone app's config service, and pairing
+    bool network;  // join the saved Wi-Fi: web page, RTP-MIDI and Network MIDI 2.0
+    bool espnow;   // the ESP-NOW cable; needs the Wi-Fi radio even when network is off
+    bool setup;    // the access point for configuration
     uint16_t sysex_timeout_ms;  // how long a SysEx in progress may hold other sources off a merged output
-    bool ble_in_network;        // keep BLE on in Network mode (costs network MIDI ~16 ms: the radio is shared)
     // A BLE MIDI device (keyboard, controller) the box connects to by itself: "" none, "*" the first one it finds,
     // otherwise the name it advertises or its address.
     char ble_device[SETTINGS_DEVICE_MAX + 1];
-    // The ESP-NOW cable: boxes with it on and the same group pass MIDI to each other (lib/espnow_link). Off by
-    // default: in Play mode it keeps the Wi-Fi radio on.
-    bool espnow;
     char espnow_group[SETTINGS_GROUP_MAX + 1];
     trs_type_t trs_out;  // MIDI OUT's wiring: A or B (AUTO only on a board that can tell)
 } settings_t;
@@ -47,6 +49,18 @@ void settings_defaults(settings_t *s, const uint8_t mac[6]);
 
 // NULL if valid, else a short reason (for logs and the web UI).
 const char *settings_check(const settings_t *s);
+
+// The mode the switches add up to: Setup wins, then Network, else Play. net.c and clients that speak in modes use
+// this; the mode itself is no longer stored.
+airmidi_mode_t settings_mode(const settings_t *s);
+
+// BLE runs when its own switch is on, and always in Setup: that is where a phone pairs.
+bool settings_ble_on(const settings_t *s);
+
+// Whether a change from a to b can only take effect after a restart. The network switch is not here: joining and
+// leaving Wi-Fi happens live. The BLE stack, ESP-NOW's task, the mDNS/access point name and the bus's SysEx timeout
+// are all set up at boot.
+bool settings_needs_restart(const settings_t *a, const settings_t *b);
 
 const char *airmidi_mode_name(airmidi_mode_t m);
 

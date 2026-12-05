@@ -6,10 +6,11 @@
 void settings_defaults(settings_t *s, const uint8_t mac[6]) {
     memset(s, 0, sizeof *s);
     snprintf(s->name, sizeof s->name, "airmidi-%02x%02x", mac[4], mac[5]);
-    s->mode = AIRMIDI_MODE_PLAY;
-    s->sysex_timeout_ms = 500;
-    s->ble_in_network = false;
+    s->ble = true;
+    s->network = false;
     s->espnow = false;
+    s->setup = false;
+    s->sysex_timeout_ms = 500;
     strcpy(s->espnow_group, "airmidi");
     s->trs_out = TRS_TYPE_A;  // what every board here is wired for, and s3direct's until the setting is changed
 }
@@ -25,7 +26,6 @@ const char *settings_check(const settings_t *s) {
         if (!ok) return "name may only contain letters, digits and '-'";
     }
     if (s->name[0] == '-' || s->name[n - 1] == '-') return "name may not start or end with '-'";
-    if ((unsigned)s->mode >= AIRMIDI_MODE_COUNT) return "unknown mode";
     n = strnlen(s->ble_device, sizeof s->ble_device);
     if (n > SETTINGS_DEVICE_MAX) return "BLE device name is too long";
     for (size_t i = 0; i < n; i++)
@@ -41,6 +41,23 @@ const char *settings_check(const settings_t *s) {
         return "SysEx timeout out of range";
     if ((unsigned)s->trs_out >= TRS_TYPE_COUNT) return "TRS type is auto, A or B";
     return NULL;
+}
+
+airmidi_mode_t settings_mode(const settings_t *s) {
+    if (s->setup) return AIRMIDI_MODE_SETUP;
+    if (s->network) return AIRMIDI_MODE_NETWORK;
+    return AIRMIDI_MODE_PLAY;
+}
+
+bool settings_ble_on(const settings_t *s) { return s->ble || s->setup; }
+
+bool settings_needs_restart(const settings_t *a, const settings_t *b) {
+    return strcmp(a->name, b->name) != 0 || a->sysex_timeout_ms != b->sysex_timeout_ms ||
+           strcmp(a->espnow_group, b->espnow_group) != 0 || a->espnow != b->espnow ||
+           settings_ble_on(a) != settings_ble_on(b) ||
+           // Setup runs no ESP-NOW (its access point is the only thing on the radio): entering or leaving it has to
+           // start or stop that task.
+           (a->espnow && a->setup != b->setup);
 }
 
 const char *airmidi_mode_name(airmidi_mode_t m) {
