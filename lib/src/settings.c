@@ -54,10 +54,7 @@ bool settings_ble_on(const settings_t *s) { return s->ble || s->setup; }
 bool settings_needs_restart(const settings_t *a, const settings_t *b) {
     return strcmp(a->name, b->name) != 0 || a->sysex_timeout_ms != b->sysex_timeout_ms ||
            strcmp(a->espnow_group, b->espnow_group) != 0 || a->espnow != b->espnow ||
-           settings_ble_on(a) != settings_ble_on(b) ||
-           // Setup runs no ESP-NOW (its access point is the only thing on the radio): entering or leaving it has to
-           // start or stop that task.
-           (a->espnow && a->setup != b->setup);
+           settings_ble_on(a) != settings_ble_on(b);
 }
 
 const char *airmidi_mode_name(airmidi_mode_t m) {

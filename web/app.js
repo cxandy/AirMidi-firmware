@@ -191,7 +191,7 @@ function renderLinks() {
   const note = status.mode === "setup"
     ? !l.ble && !l.network
       ? "setup holds bluetooth on and stays off your wi-fi until you leave; leaving now turns both off: the panel is the way back"
-      : "setup holds bluetooth on and stays off your wi-fi until you leave: switches set here apply then"
+      : "setup holds bluetooth on and stays off your wi-fi until you leave: bluetooth and network apply then; esp-now restarts the box"
     : l.ble && l.network
       ? "bluetooth and network share the radio: network midi about 16 ms slower"
       : "";

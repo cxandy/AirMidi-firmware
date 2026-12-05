@@ -88,9 +88,9 @@ static void test_restart_rules(void) {
     b.espnow = true;
     TEST_ASSERT_TRUE(settings_needs_restart(&a, &b));
     c = b;
-    c.setup = true;  // Setup runs no ESP-NOW: entering it has to stop the task
-    TEST_ASSERT_TRUE(settings_needs_restart(&b, &c));
-    TEST_ASSERT_TRUE(settings_needs_restart(&c, &b));  // and leaving it has to start the task again
+    c.setup = true;  // Setup keeps ESP-NOW running, on the access point's channel
+    TEST_ASSERT_FALSE(settings_needs_restart(&b, &c));
+    TEST_ASSERT_FALSE(settings_needs_restart(&c, &b));
     TEST_ASSERT_FALSE(settings_needs_restart(&b, &b));
     b = a;
     b.ble = false;

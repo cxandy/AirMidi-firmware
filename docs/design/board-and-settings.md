@@ -70,7 +70,8 @@ follows RFC 1123 label rules (letters, digits, '-', not at either end, at most 3
 `settings_mode()` derives the mode `net.c` and older clients use: Setup wins over network, else Play. Bluetooth
 has its own switch and is forced on in Setup, where a phone pairs. `settings_needs_restart()` keeps the rule in one
 place: BLE, ESP-NOW, the name, the SysEx timeout and the group are set up at boot, while the network switch joins
-and leaves live. Setup runs only its access point, so entering or leaving it with ESP-NOW on restarts too.
+and leaves live. Setup is no exception: its access point runs on channel 1 and the ESP-NOW link stays on that
+channel while it is up, so entering or leaving Setup restarts only if Bluetooth changes.
 
 Storage is NVS, namespace `airmidi`:
 

@@ -256,15 +256,15 @@ class _BoxPageState extends State<BoxPage> {
     return [
       _heading('links'),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        _cell('bluetooth', links['ble'] == true, () => _setLink('ble', links['ble'] != true, toWifi: onNetwork),
-            width: 112),
+        _cell('bluetooth', links['ble'] == true,
+            () => _setLink('ble', links['ble'] != true, toWifi: onNetwork && !setup), width: 112),
         _cell('network', onNetwork, () => _setLink('network', !onNetwork, toWifi: false), width: 112),
-        _cell('esp-now', links['espnow'] == true, () => _setLink('espnow', links['espnow'] != true, toWifi: onNetwork),
-            width: 112),
+        _cell('esp-now', links['espnow'] == true,
+            () => _setLink('espnow', links['espnow'] != true, toWifi: onNetwork && !setup), width: 112),
       ]),
       _row(setup ? 'setup access point: bluetooth on for pairing' : 'setup access point',
           trailing: _textButton(setup ? 'leave' : 'open', () => _setSetup(!setup, toWifi: setup && onNetwork))),
-      if (setup) _row('switches set in setup apply when it ends', dim: true),
+      if (setup) _row('bluetooth and network apply when setup ends; esp-now restarts the box', dim: true),
       if (setup && links['ble'] != true && !onNetwork)
         _row('leaving setup now leaves bluetooth and network off: the panel is the only way back', dim: true),
       const SizedBox(height: 14),

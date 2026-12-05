@@ -177,7 +177,7 @@ static ble_config_reply_t ble_api(const char *method, const char *path, const ch
 }
 
 // Console 'E': the ESP-NOW cable on or off (for boxes without the web UI at hand). Restarts: the radio's state at
-// boot depends on it. In Setup it stays off until Setup is left.
+// boot depends on it.
 static void toggle_espnow(void) {
     settings_t s;
     nvs_settings_get(&s);
@@ -472,11 +472,11 @@ void app_main(void) {
     ci_start();
     ble_running = settings_ble_on(&s);
     if (ble_running) ble_midi_start(s.name, s.ble_device);
-    bool espnow_on = s.espnow && mode != AIRMIDI_MODE_SETUP;  // Setup runs only its access point
-    net_keep_radio_on(espnow_on);                             // ESP-NOW needs the radio in Play mode too
+    // ESP-NOW runs in Setup too: its access point is on channel 1, and net_ap_channel() holds the link there.
+    net_keep_radio_on(s.espnow);  // ESP-NOW needs the radio in Play mode too
     net_start(mode, s.name);
     applied_mode = mode;
-    if (espnow_on) espnow_midi_start(s.name, s.espnow_group);
+    if (s.espnow) espnow_midi_start(s.name, s.espnow_group);
     if (ble_running) ble_midi_set_slow_advertising(mode != AIRMIDI_MODE_PLAY);
     if (mode == AIRMIDI_MODE_NETWORK) start_network_midi();
     api_init(&(api_hooks_t){.set_mode = set_mode,
