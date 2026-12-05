@@ -43,6 +43,11 @@ The wifi page can also scan from the box itself (`POST /api/wifi/scan`, then a p
 endpoints the phone app uses. Tapping a found network fills in the name and opens the password, so a first setup
 does not need the SSID typed blind; in Network mode the box answers 409 and the page says why.
 
+The mode selector asks the same way, in the page, and so does every mode: a swallowed native dialog would be a tap
+that does nothing on the very phone whose browser this page opened in, and each change takes this page's connection
+down (play switches the radio off, setup closes it for its own access point, network leaves it for the saved one),
+so the tap only opens the question and the switch sends it.
+
 ## What is tested where
 
 - `lib/captive.c`: 8 Unity tests (`test/test_captive.c`) — the A/ANY answer, the empty answer for any other type,
