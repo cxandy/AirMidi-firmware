@@ -137,7 +137,7 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
 .portal-url { display: flex; align-items: center; gap: calc(30 * var(--u)); margin: calc(20 * var(--u)) 0; }
 .portal-url .value { color: var(--heather-d); }
 .portal .note a, #wifi-addr a { color: var(--heather-d); }  /* an address is a link */
-#to-network-ask a, #ask a { color: var(--ac); }  /* the switches the page asks for itself */
+#to-network-ask a, #ask a, #setup-link { color: var(--ac); }  /* the actions the page asks about or opens */
 
 /* the wifi page: one scan action above the list of what it finds */
 #wifi-scan, #to-network { width: auto; gap: calc(30 * var(--u)); margin-bottom: calc(40 * var(--u)); }
@@ -195,7 +195,7 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
   #found a, #ble-found a { display: flex; align-items: center; flex: 1; min-height: 44px; }
 
   .note { min-height: 20px; }
-  #wifi-msg a, #to-network-ask a, #ask a { padding: 10px 4px; }
+  #wifi-msg a, #to-network-ask a, #ask a, #setup-link { padding: 10px 4px; }
 
   .facts { gap: 8px 20px; margin-bottom: 28px; }
   .facts dt, .facts dd { font-size: 14px; }
