@@ -114,6 +114,7 @@ function renderStatus() {
   const rssi = s.wifi.rssi;
   tile($("#t-signal"), "wifi", rssi ? rssi : "off", rssi ? (rssi + 100) / 70 : 0);
   document.querySelectorAll("#mode a").forEach((a) => a.classList.toggle("on", a.dataset.v === s.mode));
+  const trsOut = s.trs.out_switchable ? `, out type ${s.trs.out_type}` : "";
   const facts = [
     ["version", s.version],
     ["board", s.board],
@@ -131,7 +132,7 @@ function renderStatus() {
     ["esp-now", s.espnow.on
       ? `channel ${s.espnow.channel}, ${s.espnow.peers.length ? s.espnow.peers.map(esc).join(", ") : "looking"}, lost ${s.espnow.lost}`
       : "off"],
-    ["trs", `in ${s.trs.rx} bytes, out ${s.trs.tx} bytes, dropped ${s.trs.rx_dropped + s.trs.tx_dropped}`],
+    ["trs", `in ${s.trs.rx} bytes, out ${s.trs.tx} bytes, dropped ${s.trs.rx_dropped + s.trs.tx_dropped}${trsOut}`],
     ["midi-ci", s.ci.scanning ? "asking…" : s.ci.device ? `${s.ci.device} (${s.ci.result})` : s.ci.result || "not asked yet"],
     ["heap", `${Math.round(s.heap / 1024)} kb free`],
   ];
@@ -534,6 +535,11 @@ function renderSettings() {
   wide($("#w-group"), "group", esc(settings.espnow_group), 0);
   const d = settings.ble_device;
   wide($("#w-bledev"), "ble device", d === "*" ? "any" : d ? esc(d) : "none", 0);
+  const switchable = !!(status && status.trs && status.trs.out_switchable);
+  $("#trs-row").hidden = $("#trs-note").hidden = !switchable;
+  if (switchable)
+    document.querySelectorAll("#trs-out a").forEach((a) =>
+      a.classList.toggle("on", a.dataset.v === settings.trs_out));
 }
 
 // BLE MIDI devices around (the box scans 5 s when asked); clicking one makes it the device to connect to.
@@ -563,11 +569,13 @@ editable($("#w-bledev"), "ble device", () => settings.ble_device,
 $("#t-blenet").onclick = () => saveSetting("ble_in_network", !settings.ble_in_network);
 $("#t-espnow").onclick = () => saveSetting("espnow", !settings.espnow);
 editable($("#w-group"), "group", () => settings.espnow_group, (v) => saveSetting("espnow_group", v.trim()));
+document.querySelectorAll("#trs-out a").forEach((a) => (a.onclick = () => saveSetting("trs_out", a.dataset.v)));
 
 async function saveSetting(key, value) {
   try {
     const r = await post("/api/settings", { ...settings, [key]: value });
     settings = r.settings;
+    renderSettings();
     $("#settings-msg").textContent = r.restart ? "saved: restarting to apply it" : "saved";
   } catch (e) {
     $("#settings-msg").textContent = e.message;

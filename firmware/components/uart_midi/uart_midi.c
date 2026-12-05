@@ -3,6 +3,7 @@
 #include "airmidi/midi1.h"
 #include "board.h"
 #include "bus.h"
+#include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_log.h"
 #include "esp_sleep.h"
@@ -22,6 +23,8 @@ static midi1_in_t parser;
 static midi1_out_t encoder;
 static uart_midi_stats_t stats;
 static uint32_t last_tx_ms;
+static volatile bool resend_status;  // the line just changed under the receiver: send the status byte again
+static trs_type_t out_type;          // what OUT drives now: A or B
 
 static void rx_task(void *arg) {
     esp_task_wdt_add(NULL);
@@ -50,7 +53,10 @@ static void rx_task(void *arg) {
 static void trs_write(void *ctx, const ump_t *u) {
     uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
     // After a quiet second, send the status byte again: a device plugged in meanwhile has no running status.
-    if (now - last_tx_ms > RUNNING_STATUS_IDLE_MS) midi1_out_reset_running(&encoder);
+    if (now - last_tx_ms > RUNNING_STATUS_IDLE_MS || resend_status) {
+        midi1_out_reset_running(&encoder);
+        resend_status = false;
+    }
     uint8_t bytes[MIDI1_OUT_MAX];
     size_t n = midi1_out_encode(&encoder, u, bytes);
     if (!n) return;
@@ -74,8 +80,37 @@ static size_t trs_room(void *ctx) {
 
 static const bus_output_ops_t ops = {.write = trs_write, .room = trs_room, .byte_stream = true};
 
-void uart_midi_start(void) {
+static bool trs_switchable(void) { return board()->midi_tx_alt != GPIO_NUM_NC; }
+
+static gpio_num_t trs_data_pin(trs_type_t type) {
+    return trs_switchable() && type == TRS_TYPE_B ? board()->midi_tx_alt : board()->midi_tx;
+}
+
+static trs_type_t trs_resolved(trs_type_t type) {
+    return trs_switchable() && type == TRS_TYPE_B ? TRS_TYPE_B : TRS_TYPE_A;  // AUTO has nothing to follow here
+}
+
+void uart_midi_set_out_type(trs_type_t type) {
+    type = trs_resolved(type);
+    if (type == out_type) return;
+    gpio_num_t old = trs_data_pin(out_type);
+    gpio_num_t next = trs_data_pin(type);
+    // AMYboard's switch: the UART keeps its number, driver and buffers; only the pin its TX leaves on changes.
+    uart_wait_tx_done(MIDI_UART, pdMS_TO_TICKS(20));
+    ESP_ERROR_CHECK(uart_set_pin(MIDI_UART, next, board()->midi_rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
+    // The line just left must leave the GPIO matrix and become the source: reset to a plain output held high, or it
+    // keeps mirroring TX and both lines swing together, so no current ever flows round the receiver's loop.
+    gpio_reset_pin(old);
+    gpio_set_level(old, 1);
+    gpio_set_direction(old, GPIO_MODE_OUTPUT);
+    resend_status = true;  // the receiver on the new line has not heard the running status
+    out_type = type;
+    ESP_LOGI(TAG, "OUT: Type %s: TX GPIO%d, GPIO%d held high", trs_type_name(type), next, old);
+}
+
+void uart_midi_start(trs_type_t type) {
     const board_t *b = board();
+    out_type = trs_resolved(type);
     uart_config_t uc = {.baud_rate = 31250,
                         .data_bits = UART_DATA_8_BITS,
                         .parity = UART_PARITY_DISABLE,
@@ -86,7 +121,8 @@ void uart_midi_start(void) {
                         .source_clk = UART_SCLK_XTAL};
     ESP_ERROR_CHECK(uart_driver_install(MIDI_UART, RX_BUF, TX_BUF, 0, NULL, 0));
     ESP_ERROR_CHECK(uart_param_config(MIDI_UART, &uc));
-    ESP_ERROR_CHECK(uart_set_pin(MIDI_UART, b->midi_tx, b->midi_rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
+    ESP_ERROR_CHECK(
+        uart_set_pin(MIDI_UART, trs_data_pin(out_type), b->midi_rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
     // Hand received bytes to the driver after 1 byte-time of silence (default: 10), so a message is routed as
     // soon as it ends, not when the line has been quiet for 3 ms.
     uart_set_rx_timeout(MIDI_UART, 1);
@@ -98,7 +134,16 @@ void uart_midi_start(void) {
     bus_register_output(PORT_TRS, &ops, NULL);
     bus_set_up(PORT_TRS, true);  // a cable may or may not be in J2; there is no way to tell, so always up
     xTaskCreate(rx_task, "trs_rx", 3072, NULL, 12, NULL);
-    ESP_LOGI(TAG, "UART1 at 31250 baud, TX GPIO%d (J2 OUT), RX GPIO%d (J3 IN)", b->midi_tx, b->midi_rx);
+    if (b->midi_tx_alt != GPIO_NUM_NC) {
+        gpio_num_t data = trs_data_pin(out_type);
+        gpio_num_t source = data == b->midi_tx ? b->midi_tx_alt : b->midi_tx;
+        ESP_LOGI(TAG, "UART1 at 31250 baud, TRS Type %s: TX GPIO%d, GPIO%d held high, RX GPIO%d",
+                 trs_type_name(out_type), data, source, b->midi_rx);
+    } else {
+        ESP_LOGI(TAG, "UART1 at 31250 baud, TX GPIO%d (J2 OUT), RX GPIO%d (J3 IN)", b->midi_tx, b->midi_rx);
+    }
 }
 
 void uart_midi_get_stats(uart_midi_stats_t *out) { *out = stats; }
+
+trs_type_t uart_midi_out_type(void) { return out_type; }

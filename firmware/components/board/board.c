@@ -11,6 +11,7 @@ static const board_t the_board = {
     .name = "receiver rev A + XIAO ESP32-C6",
     .midi_tx = GPIO_NUM_16,
     .midi_rx = GPIO_NUM_17,
+    .midi_tx_alt = GPIO_NUM_NC,
     .led = GPIO_NUM_1,
     .button = GPIO_NUM_2,
     .batt_adc_unit = ADC_UNIT_1,
@@ -26,6 +27,7 @@ static const board_t the_board = {
     .name = "receiver rev A + XIAO ESP32-S3",
     .midi_tx = GPIO_NUM_43,
     .midi_rx = GPIO_NUM_44,
+    .midi_tx_alt = GPIO_NUM_NC,
     .led = GPIO_NUM_2,
     .button = GPIO_NUM_3,
     .batt_adc_unit = ADC_UNIT_1,
@@ -37,6 +39,7 @@ static const board_t the_board = {
     .name = "receiver rev B + XIAO ESP32-S3",
     .midi_tx = GPIO_NUM_43,
     .midi_rx = GPIO_NUM_44,  // H11L1 output, 270R pull-up
+    .midi_tx_alt = GPIO_NUM_NC,
     .led = GPIO_NUM_NC,
     .button = GPIO_NUM_NC,
     .panel = true,
@@ -53,6 +56,7 @@ static const board_t the_board = {
     .name = "receiver rev C",
     .midi_tx = GPIO_NUM_38,
     .midi_rx = GPIO_NUM_39,  // H11L1 output, 270R pull-up, on the switched supply
+    .midi_tx_alt = GPIO_NUM_NC,
     .led = GPIO_NUM_NC,
     .button = GPIO_NUM_NC,
     .panel = true,
@@ -71,6 +75,7 @@ static const board_t the_board = {
     .name = "ESP32-S3-DevKitC-1",
     .midi_tx = GPIO_NUM_17,  // free pins (43/44 go to the kit's USB-UART bridge)
     .midi_rx = GPIO_NUM_18,
+    .midi_tx_alt = GPIO_NUM_NC,
     .led = GPIO_NUM_NC,    // only an addressable RGB LED on the kit
     .button = GPIO_NUM_0,  // BOOT, with the kit's pull-up
     .batt_adc_unit = ADC_UNIT_1,
@@ -82,15 +87,16 @@ static const board_t the_board = {
 };
 
 #elif CONFIG_AIRMIDI_BOARD_DIRECT_S3
-// A bare ESP32-S3 with its TRS port straight off two pins: TIP on GPIO14 (the data, Type A), RING on GPIO15 held
-// high in board_init(), and the input through a 6N137 on GPIO21; the LED is on GPIO48 and BOOT on GPIO0.
-#define TRS_RING GPIO_NUM_15
+// A bare ESP32-S3 with its TRS port straight off two pins: TIP on GPIO14 and RING on GPIO15, each through 22R. UART1's
+// TX goes to the TIP for Type A (the RING held high as the source) or to the RING for Type B; the input is a 6N137 on
+// GPIO21. The LED is on GPIO48 and BOOT on GPIO0.
 static const board_t the_board = {
     .name = "bare ESP32-S3 with a TRS port",
-    .midi_tx = GPIO_NUM_14,  // TRS TIP: the data out on a Type A port
-    .midi_rx = GPIO_NUM_21,  // TRS IN, through the 6N137
-    .led = GPIO_NUM_48,      // one blue LED, GPIO48 -> resistor -> GND, active high
-    .button = GPIO_NUM_0,    // BOOT, with the board's pull-up
+    .midi_tx = GPIO_NUM_14,      // TRS TIP: the data out on a Type A port
+    .midi_rx = GPIO_NUM_21,      // TRS IN, through the 6N137
+    .midi_tx_alt = GPIO_NUM_15,  // TRS RING: the data out on a Type B port
+    .led = GPIO_NUM_48,          // one blue LED, GPIO48 -> resistor -> GND, active high
+    .button = GPIO_NUM_0,        // BOOT, with the board's pull-up
     .batt_adc_unit = ADC_UNIT_1,
     .batt_adc_channel = -1,  // no battery: always "on USB"
     // The bare board is USB-powered like the dev kit: hold Wi-Fi to 15 dBm, where its 3.3 V does not sag.
@@ -120,12 +126,14 @@ void board_init(void) {
         gpio_config(&led);
         gpio_set_level(the_board.led, 0);
     }
-#ifdef TRS_RING
-    // Hold the RING high: a Type A port, the data is on the TIP.
-    gpio_config_t ring = {.pin_bit_mask = 1ULL << TRS_RING, .mode = GPIO_MODE_OUTPUT};
-    gpio_config(&ring);
-    gpio_set_level(TRS_RING, 1);
-#endif
+    if (the_board.midi_tx_alt != GPIO_NUM_NC) {
+        // Both OUT lines idle high before the UART takes one over: no current either way, so a receiver sees idle.
+        gpio_config_t trs = {.pin_bit_mask = (1ULL << the_board.midi_tx) | (1ULL << the_board.midi_tx_alt),
+                             .mode = GPIO_MODE_OUTPUT};
+        gpio_config(&trs);
+        gpio_set_level(the_board.midi_tx, 1);
+        gpio_set_level(the_board.midi_tx_alt, 1);
+    }
     if (the_board.button != GPIO_NUM_NC) {
         gpio_config_t btn = {
             .pin_bit_mask = 1ULL << the_board.button, .mode = GPIO_MODE_INPUT, .pull_up_en = GPIO_PULLUP_ENABLE};

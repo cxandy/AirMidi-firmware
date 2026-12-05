@@ -430,7 +430,7 @@ void app_main(void) {
 
     bus_start(s.sysex_timeout_ms);
     usb_midi_start(s.name);  // S3: the console moves to USB from here on
-    uart_midi_start();
+    uart_midi_start(s.trs_out);
     ci_start();
     ble_running = ble_wanted(&s);
     if (ble_running) ble_midi_start(s.name, s.ble_device);

@@ -40,8 +40,9 @@ and the RTC pull-up, and `power_confirm_wake()` at boot sends the box back to sl
 
 **A bare ESP32-S3 on a board of its own** (`build.sh s3direct`, `CONFIG_AIRMIDI_BOARD_DIRECT_S3`): no USB-UART
 bridge; power and flashing ride the native USB port, and the console is TinyUSB's serial port once the app starts.
-The TRS port hangs straight off two pins, each through a 22 ohm series resistor: TIP on GPIO14, RING on GPIO15 held
-high, so the data is on the TIP (Type A); Type B swaps the two. The input is a 6N137 on GPIO21. A blue LED on GPIO48,
+The TRS port hangs straight off two pins, each through a 22 ohm series resistor: TIP on GPIO14, RING on GPIO15. Both
+idle high; for Type A the UART's TX leaves on the TIP and the RING is the source, for Type B the two swap (the setting
+`trs_out`, changed from the web UI without a restart). The input is a 6N137 on GPIO21. A blue LED on GPIO48,
 through its resistor to GND, is the status light (active high, the same on/off pattern as the other boards' LED), and
 BOOT (GPIO0) is the button.
 
@@ -61,9 +62,9 @@ and the S3 Xtensa, so there are two images anyway and a compile-time table is th
 ## Settings (`lib/src/settings.c` + `firmware/components/nvs_settings`)
 
 The rules live in the portable core and are host-tested: the fields (`settings_t`: name, mode, SysEx timeout, BLE
-in Network mode, the BLE device to connect to, the ESP-NOW cable and its group), the defaults (the name ends in the
-last two MAC bytes, `airmidi-7530`, so two boxes in one room differ), and `settings_check()`, which returns a reason
-string the web UI will show. The name doubles as mDNS host name, so it
+in Network mode, the BLE device to connect to, the ESP-NOW cable and its group, the TRS MIDI OUT type), the
+defaults (the name ends in the last two MAC bytes, `airmidi-7530`, so two boxes in one room differ), and
+`settings_check()`, which returns a reason string the web UI will show. The name doubles as mDNS host name, so it
 follows RFC 1123 label rules (letters, digits, '-', not at either end, at most 31 characters here).
 
 Storage is NVS, namespace `airmidi`:
@@ -71,7 +72,8 @@ Storage is NVS, namespace `airmidi`:
 - **One key per field plus a `schema` number**, not one blob. After an OTA rollback the older firmware still reads
   the fields it knows and ignores newer keys; a blob would have to be versioned and converted both ways.
 - **Migration** runs at boot when the stored schema is older (`migrate()`, a fall-through switch, one step per
-  version). Schema 2 added `ble_in_network`, 3 `ble_device`, 4 `espnow` and `espnow_group`. A newer schema (after a
+  version). Schema 2 added `ble_in_network`, 3 `ble_device`, 4 `espnow` and `espnow_group`, 5 `trs_out` (default
+  Type A, so no key is written by the migration). A newer schema (after a
   rollback) is logged and read as far as this firmware understands it.
 - Missing keys keep their defaults; if the stored values fail `settings_check()`, the defaults are used for this
   boot without overwriting the store.
