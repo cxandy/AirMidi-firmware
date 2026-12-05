@@ -53,7 +53,7 @@ What macOS 26.5 does (found with a session-command log on the box and macOS's ow
   ping timeout (11 pings a second apart, then `Bye 0x04`). The host disappears from its list and the user has
   to reconnect in Audio MIDI Setup.
 
-So a box that restarts (power cycle, update, crash, a mode switch) must not let the session end:
+So a box that restarts (power cycle, update, crash, a settings change) must not let the session end:
 
 - After a restart the Mac still believes in its session; the spec's answer to its next ping or data, `Bye 0x05`
   (Session Not Established), makes it forget the box. Answering the ping as if nothing happened (phase 4) is no
@@ -103,11 +103,11 @@ numbers in every controller number and showed this as 32 of 300 lost; it now ski
 
 On the C6, Wi-Fi and BLE take turns on one radio. With the BLE stack running (even idle, advertising once a
 second), network MIDI took 22-23 ms median; with BLE off, 6.7 ms Mac -> box and 4.2 ms box -> Mac, the spike's
-numbers. So Network mode runs **without BLE** by default (setting `ble_in_network` keeps it on, at that cost), and
-switching between modes that differ in BLE restarts the box (NimBLE does not come back cleanly after a deinit).
-In Setup mode and with `ble_in_network`, BLE advertises once a second instead of every 100-150 ms. Wi-Fi power
-save is off in Network mode: with modem sleep the router holds frames until the next beacon wake-up and MIDI
-arrives in clumps ~100 ms apart.
+numbers. So Bluetooth is a switch of its own: turning it off while the network switch is on gives those numbers,
+while both on cost that ~16 ms. Turning the Bluetooth switch on or off restarts the box (NimBLE does not come back
+cleanly after a deinit). Wherever the box is not in Play (network or setup), BLE advertises once a second instead
+of every 100-150 ms, when it is on. Wi-Fi power save is off with the network switch on: with modem sleep the router
+holds frames until the next beacon wake-up and MIDI arrives in clumps ~100 ms apart.
 
 ## Tools
 

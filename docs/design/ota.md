@@ -68,7 +68,7 @@ A 1.48 MB image uploads in about 16.5 s (89 KB/s over Wi-Fi with modem sleep).
 
 ## Over BLE (`ble_update`)
 
-For a box that is not on Wi-Fi (Play mode), the same signed images go over BLE: a GATT service next to BLE MIDI with
+For a box with the network switch off (and Bluetooth on), the same signed images go over BLE: a GATT service next to BLE MIDI with
 a control characteristic (begin with the size, end, abort; progress and the verdict come back as notifications), a
 data characteristic (write without response) and the running version (read). `ota_end()` checks the signature as for
 an upload, so anyone in BLE range can start an upload but nothing unsigned installs. Flash writes run in their own

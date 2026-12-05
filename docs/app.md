@@ -6,15 +6,15 @@ The web UI stays: it is the fallback when there is no app, and the browser on a 
 
 ## Goals
 
-1. **Setup without the browser dance.** Find the box, give it Wi-Fi, pick a mode, from one screen. No joining the
-   box's access point, no typing 192.168.4.1.
+1. **Setup without the browser dance.** Find the box, give it Wi-Fi, switch its radios, from one screen. No joining
+   the box's access point, no typing 192.168.4.1.
 2. **Connect over BLE or Wi-Fi** with the same screens, whichever the box is on.
 3. **Strips:** the pedal steel prototype as a control surface, sending MPE to whatever synth sits behind the box.
 4. Later: the MIDI-CI control page (native), firmware updates pushed from the phone, the box's other settings.
 
 Out of scope for now: an on-phone synth, the Play Store, iOS builds.
 
-## What the box offers today (firmware v0.1.0)
+## What the box offered at v0.1.0 (before the app)
 
 | | Play mode | Network mode | Setup mode |
 |---|---|---|---|
@@ -75,27 +75,28 @@ Recommendation: Flutter, Android first. React Native was the other option.
   response characteristic (notify), each message a small header (request id, total length, offset) plus a JSON
   chunk, so a reply bigger than the MTU arrives in pieces. The app asks for a 517-byte MTU; Android usually gets 247+.
 - **Security:** the config characteristics need an encrypted link (bonded, "just works", as the BLE central already
-  does). New bonds are accepted only in a pairing window: Setup mode, or a few minutes after the BLE button hold (rev
+  does). New bonds are accepted only in a pairing window: Setup, or a few minutes after the BLE button hold (rev
   B: "hold = pair"). Bonded phones can configure at any time. BLE MIDI itself stays open, as now. Today the LAN web
   UI and the Setup AP are open, so this is stricter than what exists; the HTTP side can follow later.
 - **Discovery:** BLE scan (BLE MIDI service UUID or the config service UUID in the advertisement) merged with mDNS
   (`_http._tcp`, Android NSD via `bonsoir` or similar). A TXT record `id=<MAC suffix>` on mDNS and the same id in
   the BLE scan response let the app show one box with two transports.
-- **Transport choice:** in Play mode the app uses BLE for everything. In Network mode it uses Wi-Fi (HTTP + `/ws`)
-  when the phone is on the same network, BLE if `ble_in_network` is on. Setup mode: BLE.
+- **Transport choice:** the app uses BLE when the box's Bluetooth switch is on, and Wi-Fi (HTTP + `/ws`) when it is
+  on the same network; with both it keeps the link it already has and follows the box to the other one when a change
+  takes that link down. Setup forces Bluetooth on, so Setup is BLE.
 
 ## Setup flow (the "easy" part)
 
-1. Box is new or in Setup mode (STP button / 8 s hold). App: **Add box** lists boxes over BLE with signal strength.
+1. Box is new or in Setup (STP button / 8 s hold). App: **Add box** lists boxes over BLE with signal strength.
 2. Tap one: Android shows its pairing prompt once ("Pair with airmidi-7530?"), the app bonds.
 3. The box scans and the app lists the networks the box itself can see (2.4 GHz only, strongest first). Pick one,
    type the password.
-4. The box tries the network while staying in Setup mode and replies: joined (with IP) or the failure reason it
+4. The box tries the network while staying in Setup and replies: joined (with IP) or the failure reason it
    already logs (wrong password, not found, no IP).
-5. App offers: **Network mode** (Wi-Fi MIDI, web UI) or **Play mode** (BLE + TRS). The box switches; the app follows
-   it over the matching transport.
+5. Leaving Setup: the app offers to turn the network on (Wi-Fi MIDI, web page) or to keep it off (Bluetooth and
+   wires). The box switches; the app follows it over the matching transport.
 
-Wi-Fi can be added or removed later from Settings in any mode, over BLE. Fallback when BLE fails: the app joins the
+Wi-Fi can be added or removed later from Settings while Bluetooth is on. Fallback when BLE fails: the app joins the
 box's AP itself (Android `WifiNetworkSpecifier`, one system dialog, then the app's traffic is bound to that network)
 and runs the same screens over HTTP. Only built if BLE setup turns out unreliable.
 
@@ -198,6 +199,10 @@ Status (2026-10-24):
 - Direct to a computer (2026-10-26, "Without a box" above): USB tried end to end (the Mac logged the setup once, the
   note with its bend first, 114 bends of a slide, the note off; back and reopen works). The user played Logic over
   both USB and BLE, both work.
+- Three radio switches (2026-12-05): the box page shows Bluetooth, network and ESP-NOW as switches of their own and
+  Setup as an action (`/api/settings` `ble`, `network`, `espnow`, `setup`; `/api/status` `links`). Each saves one key
+  and follows the box when a restart or the network leaving takes the link down. Settings keeps the BLE device, the
+  ESP-NOW group, the name, the SysEx wait and the TRS type.
 
 Code lives in `app/` in this repo (the API contract and both ends change together); design notes in `docs/design/`
 per module as for the firmware. UI in the forslike style.
@@ -236,3 +241,4 @@ per module as for the firmware. UI in the forslike style.
 | 2026-10-26 | XY pad for cutoff + resonance, wave icons, a graphics on/off switch; daisy_synth gets a separate filter envelope (CCs 86, 87, 89, 90; v0.2) | user: more widgets to try, and to compare the page with and without them |
 | 2026-10-26 | Desktop app planned (docs/desktop.md): same Flutter app, macOS first, Windows/Linux later; one native MIDI engine on libremidi via ffi; one tracks page with clip and step tracks; the sequencer on the computer, leading the clock by default, following Logic as a second mode | user: no `.local` name to know, the web page's limits as features grow, Windows/Linux someday, clips record live playing from any input |
 | 2026-10-26 | One project, two apps (lib/shared, lib/mobile, lib/desktop); piano keys and drum pads on the phone next to the strips | user: the desktop should not copy the phone's pages; keys and pads as playing surfaces on the phone too |
+| 2026-12-05 | The box page shows three independent radio switches; Setup is an action that forces Bluetooth on | firmware v0.3: the mode picker hid what was really on, and a box can play over BLE and Wi-Fi at once |

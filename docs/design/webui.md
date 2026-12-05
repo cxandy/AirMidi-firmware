@@ -6,7 +6,7 @@ the page and the jacks. This note covers the one awkward moment in that flow: a 
 
 ## The setup portal: nobody is told the address
 
-Setup mode opens an open access point named after the box at `192.168.4.1`. A phone that joins it has to reach the
+Setup opens an open access point named after the box at `192.168.4.1`. A phone that joins it has to reach the
 config page, but it was never told the address, and iOS in particular will not auto-open a captive portal it cannot
 verify. Two small pieces fix this, both active only while the access point is up (`net_state() == NET_AP`):
 
@@ -20,7 +20,7 @@ verify. Two small pieces fix this, both active only while the access point is up
 - **A 302 from the web server's 404 handler** (`webui.c`, `portal_redirect`). With a name now pointing at the box, the
   phone fetches its connectivity URL (`/hotspot-detect.html` and the like), which does not exist here. The handler
   answers `NET_AP` requests with `302 Found` → `http://192.168.4.1/` instead of a 404, and the phone opens the setup
-  page on its own. In Network mode a 404 stays a 404.
+  page on its own. With the network switch on, a 404 stays a 404.
 
 The result: a phone that joins the setup network pops the config page within a second or two, with no address to type
 and no "this network has no internet" dead end to fall through.
@@ -39,28 +39,28 @@ returns the reason (wrong password, not found, 5 GHz only) and stores nothing, s
 leave a bad entry in the list. The page polls `GET /api/wifi/try`; the access point follows the station's channel,
 so the phone can drop for a moment and the poll keeps asking.
 
-On success the page shows the address the box got, then leaves setup mode for Network mode after three seconds;
-`stay in setup` cancels that. While one is stored and the box is not in network mode, the wifi page keeps a
-`switch to network mode` row under the list, for a saved network that was not tried or when the automatic switch
-did not go through. It asks in the page rather than with `confirm()`: the captive-portal browser a phone reaches
-this from can swallow native dialogs, leaving a tap that does nothing. The switch leaves setup mode and closes the
-access point under the page, so the question says where to come back to, and how to put the box back in setup mode
-if the network cannot be joined.
+On success the page shows the address the box got, then leaves setup and turns the network switch on after three
+seconds; `stay in setup` cancels that. In setup the wifi page keeps a `leave setup and use wi-fi` row under the list,
+for a saved network that was not tried or when the automatic switch did not go through. It asks in the page rather
+than with `confirm()`: the captive-portal browser a phone reaches this from can swallow native dialogs, leaving a tap
+that does nothing. The switch leaves setup and closes the access point under the page, so the question says where to
+come back to, and how to put the box back in setup if the network cannot be joined.
 
-In Network mode the box is busy joining and `try` answers 409, so `+` only stores the network there; the box tries
-it the next time it looks for one.
+With the network switch on the box is busy joining and `try` answers 409, so `+` only stores the network there; the
+box tries it the next time it looks for one.
 
 The wifi page can also scan from the box itself (`POST /api/wifi/scan`, then a poll of `GET`), the same pair of
 endpoints the phone app uses. Tapping a found network fills in the name and opens the password, so a first setup
-does not need the SSID typed blind; in Network mode the box answers 409 and the page says why.
+does not need the SSID typed blind; with the network switch on the box answers 409 and the page says why.
 
 A text tile (`editable()` in `web/app.js`) commits when it loses focus as well as on Enter: tapping `+`, or the
 next tile, blurs it first, so discarding the edit there would try the network with an empty password.
 
-The mode selector asks the same way, in the page, and so does every mode: a swallowed native dialog would be a tap
-that does nothing on the very phone whose browser this page opened in, and each change takes this page's connection
-down (play switches the radio off, setup closes it for its own access point, network leaves it for the saved one),
-so the tap only opens the question and the switch sends it.
+The status page's three switches (Bluetooth, network, ESP-NOW) and its Setup action ask the same way, in the page:
+a swallowed native dialog would be a tap that does nothing on the very phone whose browser this page opened in, and
+each change takes this page's connection down (Bluetooth or ESP-NOW restarts the box, network off switches the radio
+off, entering or leaving Setup closes or moves the access point), so the tap only opens the question and confirms it.
+The page saves one key at a time through `POST /api/settings`, which also keeps the radio semantics in one place.
 
 ## Phones
 
@@ -83,7 +83,7 @@ None of it is visible behind a desk keyboard.
   drops for replies, bad opcodes and an unparseable name, and a fuzz that no datagram produces an over-long reply.
 - The portal end to end has no test: it needs a real radio and a real phone, so it is a bench check by hand — join
   the setup access point and the page should open on its own. `tools/hil/web_test.py` covers the page and the API
-  in Network mode, not the portal.
+  with the network switch on, not the portal.
 - The wifi page's scan and try use the phone app's pair of endpoints (`POST /api/wifi/scan`, then a poll of `GET`;
-  the same for `/api/wifi/try`). No host test; `web_test.py` runs in Network mode, where the box answers 409.
+  the same for `/api/wifi/try`). No host test; `web_test.py` runs with the network switch on, where the box answers 409.
 - The phone layout has no test: it is CSS, checked in a phone-sized browser window and by hand on a phone.

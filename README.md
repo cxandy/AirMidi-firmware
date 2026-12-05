@@ -6,7 +6,7 @@
 A battery-powered wireless MIDI interface: it gives any TRS MIDI device (or DIN, with an adapter) Bluetooth and Wi-Fi,
 is set up from a browser or a phone, and updates itself over the air. This repo is its firmware, for an ESP32-C6 or
 ESP32-S3 on a custom PCB in a 3D-printed box, and the apps that play it: one for Android phones and one for the Mac,
-which sequences hardware synths through the box.
+which sequences hardware synths through the box. A Chinese user manual is in [docs/usage.md](docs/usage.md).
 
 ![The box: TRS MIDI in and out on the front, power switch on the side, status LED and button on top](docs/images/enclosure.jpg)
 
@@ -49,12 +49,12 @@ board's revision history: the photo shows rev A, and rev B fixes what its bring-
 
 | button | tap | hold 2 s (its LED lights when you can let go) |
 |---|---|---|
-| BLE (blue) | Play mode: BLE + TRS | open the pairing window for a new phone (2 min) |
-| NET (green) | Network mode | check GitHub for a newer release, install it |
-| STP (yellow) | Setup mode; again: back to the mode before | MIDI-CI scan of the device on the jacks |
+| BLE (blue) | Play preset: Bluetooth on, network off | open the pairing window for a new phone (2 min) |
+| NET (green) | Network preset: network on, Bluetooth off | check GitHub for a newer release, install it |
+| STP (yellow) | Setup; again: back to the switches as they were | MIDI-CI scan of the device on the jacks |
 | PWR (red) | the four LEDs show the battery for 3 s | off (deep sleep); hold 1 s to start again |
 
-Two quick taps on any button: all notes off, at the second tap. A hold that needs the other mode switches first
+Two quick taps on any button: all notes off, at the second tap. A hold that needs another radio switches first
 (with the restart a BLE change takes), then does its job. The LEDs: BLE flashes once a second while advertising, is
 on when connected (dark flicker on MIDI), blinks fast while the pairing window for a new phone is open (it closes
 once a phone is added; the one after power-on also closes when a trusted phone connects, and never blinks over a
@@ -68,9 +68,10 @@ off on USB (no cell reading) all four blink.
 
 - **TRS <-> BLE MIDI**, up to two BLE centrals at once. One way through the box: BLE -> TRS 8.4 ms median,
   TRS -> BLE 9.5 ms, nothing lost in the hardware tests.
-- **Wi-Fi modes**: Play (Wi-Fi off), Network (joins stored networks, reachable as `<name>.local`), Setup (its own
-  access point). A long press switches mode, an 8 s press opens Setup, a double press sends all notes off. Rev B
-  has a panel instead: a button per mode (BLE, NET, STP) and PWR, each with an LED over it (below).
+- **Three radio switches**: Bluetooth, network (joins stored networks, reachable as `<name>.local`) and ESP-NOW,
+  each off or on by itself; Setup turns its own access point on, with Bluetooth forced on. A long press switches
+  between the Play and Network presets, an 8 s press opens Setup, a double press sends all notes off. Rev B has a
+  panel instead: BLE and NET tap their presets, STP opens Setup, each with an LED over it (below).
 - **Web UI** at `http://<name>.local`: live traffic per port, battery, signal, settings, Wi-Fi networks, firmware
   updates. Plain JS, no framework, 18 KB, built into the firmware.
 - **Network MIDI 2.0** host (UDP, `_midi2._udp`): macOS connects to it natively. FEC, retransmit and in-order
@@ -104,8 +105,9 @@ synth page drawn from the synth's MIDI-CI control list.
 
 **Phone** (Android; [plan and decisions](docs/app.md)):
 
-- Finds the box over Bluetooth or Wi-Fi and sets it up: mode, Wi-Fi networks from the box's own scan, trusted
-  phones. Setup goes over a BLE GATT service that carries the same JSON API as the web UI's HTTP.
+- Finds the box over Bluetooth or Wi-Fi and sets it up: its Bluetooth, network and ESP-NOW switches, Setup, Wi-Fi
+  networks from the box's own scan, trusted phones. Setup goes over a BLE GATT service that carries the same JSON
+  API as the web UI's HTTP.
 - Plays the synth on the box's TRS jacks: pedal-steel strips (each finger bends its own note, one MPE channel per
   strip), keys, or drum pads; over BLE MIDI, the box's WebSocket, or Android's MIDI service straight to a computer.
 - The synth page: envelopes, a cutoff and resonance pad, wave pickers and faders, built from the controls daisy_synth

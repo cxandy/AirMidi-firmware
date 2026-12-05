@@ -1,4 +1,4 @@
-"""The web UI's API on the real box (Network mode), without changing anything that would restart it.
+"""The web UI's API on the real box (network switch on), without changing anything that would restart it.
 
     uv run python tools/hil/web_test.py <host>
 """

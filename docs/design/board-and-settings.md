@@ -52,7 +52,7 @@ BLE worked: most likely its 3.3 V sags at the transmit peaks on a USB port ([tra
 
 **The S3 and RAM.** Without PSRAM the S3 had 7 KB of heap left in Play mode. PSRAM is used where the board has it
 (8 MB octal on the XIAO S3 and on this kit; a board without it still boots), with Wi-Fi, lwIP and NimBLE buffers
-there first. Network MIDI's session state (~45 KB) is allocated when the box first enters Network mode, and BLE send
+there first. Network MIDI's session state (~45 KB) is allocated when the network switch first comes on, and BLE send
 backlogs when a connection first needs one. The default event task's stack went from 2.3 to 4 KB: the first S3 to
 join Wi-Fi overflowed it (Xtensa frames are bigger).
 
@@ -61,11 +61,16 @@ and the S3 Xtensa, so there are two images anyway and a compile-time table is th
 
 ## Settings (`lib/src/settings.c` + `firmware/components/nvs_settings`)
 
-The rules live in the portable core and are host-tested: the fields (`settings_t`: name, mode, SysEx timeout, BLE
-in Network mode, the BLE device to connect to, the ESP-NOW cable and its group, the TRS MIDI OUT type), the
-defaults (the name ends in the last two MAC bytes, `airmidi-7530`, so two boxes in one room differ), and
+The rules live in the portable core and are host-tested: the fields (`settings_t`: name, the Bluetooth, network,
+ESP-NOW and Setup switches, SysEx timeout, the BLE device to connect to, the ESP-NOW group, the TRS MIDI OUT type),
+the defaults (the name ends in the last two MAC bytes, `airmidi-7530`, so two boxes in one room differ), and
 `settings_check()`, which returns a reason string the web UI will show. The name doubles as mDNS host name, so it
 follows RFC 1123 label rules (letters, digits, '-', not at either end, at most 31 characters here).
+
+`settings_mode()` derives the mode `net.c` and older clients use: Setup wins over network, else Play. Bluetooth
+has its own switch and is forced on in Setup, where a phone pairs. `settings_needs_restart()` keeps the rule in one
+place: BLE, ESP-NOW, the name, the SysEx timeout and the group are set up at boot, while the network switch joins
+and leaves live. Setup runs only its access point, so entering or leaving it with ESP-NOW on restarts too.
 
 Storage is NVS, namespace `airmidi`:
 
@@ -73,8 +78,9 @@ Storage is NVS, namespace `airmidi`:
   the fields it knows and ignores newer keys; a blob would have to be versioned and converted both ways.
 - **Migration** runs at boot when the stored schema is older (`migrate()`, a fall-through switch, one step per
   version). Schema 2 added `ble_in_network`, 3 `ble_device`, 4 `espnow` and `espnow_group`, 5 `trs_out` (default
-  Type A, so no key is written by the migration). A newer schema (after a
-  rollback) is logged and read as far as this firmware understands it.
+  Type A, so no key is written by the migration), 6 replaced `mode` + `ble_net` with `ble`, `network` and `setup`
+  (Play → `ble=1`, Network → `ble=ble_net`, Setup → `setup=1`). A newer schema (after a rollback) is logged and
+  read as far as this firmware understands it.
 - Missing keys keep their defaults; if the stored values fail `settings_check()`, the defaults are used for this
   boot without overwriting the store.
 - `nvs_settings_get()` hands out a copy under a mutex, so any task can read the settings without races.

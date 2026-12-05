@@ -174,8 +174,8 @@ TinyUSB takes the S3's only USB PHY from the built-in USB-Serial-JTAG, and that 
 ## The ESP-NOW cable (`espnow_midi`, PORT_ESPNOW, `lib/espnow_link`)
 
 Two or more boxes in the same group pass MIDI to each other straight from radio to radio, with no access point: a
-wireless MIDI cable. Off by default (`espnow`, `espnow_group`); in Play mode it keeps the Wi-Fi radio on, without
-joining anything.
+wireless MIDI cable. Off by default (`espnow`, `espnow_group`); with the network switch off it keeps the Wi-Fi radio
+on, without joining anything.
 
 Every box broadcasts a hello (group, name, next sequence number) once a second. A hello from the same group makes
 the sender a peer; one silent for 5 s is gone. MIDI goes to each peer as UMP by unicast, which the radio
@@ -184,8 +184,8 @@ counts what never came. The port is UMP-native: each box translates at its own M
 
 Both boxes need one channel. A box joined to an access point is on its channel and stays there. A free box looks:
 back to channel 1 every other step, so two free boxes meet there, and in between to 6, 11 and the rest. Each box
-moves at its own pace, so two cannot keep missing each other in step. A box in Play mode finds one in Network mode
-by itself (within ~25 s); in the test, on channel 6, at once.
+moves at its own pace, so two cannot keep missing each other in step. A box with the network switch off finds one
+with it on by itself (within ~25 s); in the test, on channel 6, at once.
 
 Found on the dev kit: at the full 20 dBm none of its Wi-Fi frames arrived anywhere (the C6 acknowledged no unicast,
 and the access point never answered its authentication, "reason 2" on every join) while its BLE worked. At 10 and

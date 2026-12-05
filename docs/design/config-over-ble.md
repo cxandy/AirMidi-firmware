@@ -1,8 +1,8 @@
 # Settings and Wi-Fi setup over BLE
 
-The phone app (`app/`, plan in `docs/app.md`) sets the box up over BLE, in Play mode, without joining the box's
-access point. Three pieces: one API for both transports, a GATT service that carries it, and Wi-Fi setup that works
-outside Network mode.
+The phone app (`app/`, plan in `docs/app.md`) sets the box up over BLE, with Bluetooth on and without joining the
+box's access point. Three pieces: one API for both transports, a GATT service that carries it, and Wi-Fi setup that
+works with the network switch off.
 
 ## One API, two transports (`components/api`)
 
@@ -12,12 +12,12 @@ get the same answers from the same code, and the web regression test (`tools/hil
 handlers. Firmware uploads and the core dump download stay HTTP only (binary, megabytes); BLE has its own update
 service (`ble_update`).
 
-A reply can carry `then`: work that runs after the reply has gone out. A mode switch takes the network (or BLE) away,
-so the answer must leave first.
+A reply can carry `then`: work that runs after the reply has gone out. A settings change can take the network (or
+BLE) away, so the answer must leave first.
 
 Alternative considered: ESP-IDF's `wifi_provisioning` (protocomm over BLE). It brings its own BLE setup, which
 conflicts with ours (NimBLE already runs BLE MIDI, the central and the update service), covers Wi-Fi only, and
-would leave settings, modes and the rest without a BLE path.
+would leave settings, the radio switches and the rest without a BLE path.
 
 ## The GATT service (`components/ble_config`, framing in `lib/blecfg.c`)
 
@@ -39,9 +39,9 @@ alone would let anyone in range change the box's settings, so the box also keeps
 (their identity addresses, in NVS). A phone outside the list gets ATT error 0x08 (insufficient authorization), unless
 the pairing window is open, in which case it joins the list:
 
-- in Setup mode (an 8 s button press: physical access);
-- for 2 minutes after a power-on or a reset by hand, not after the box's own restarts (a mode or settings change
-  restarts it, and the LAN web page can cause that);
+- in Setup (an 8 s button press: physical access);
+- for 2 minutes after a power-on or a reset by hand, not after the box's own restarts (a settings change restarts
+  it, and the LAN web page can cause that);
 - for 2 minutes when a trusted phone (or the web page) asks, to add another (`POST /api/phones/window`).
 
 A timed window is for one phone: it closes as soon as a new phone joins the list. The power-on window also closes
@@ -53,15 +53,15 @@ window; it only stops the blinking.
 `DELETE /api/phones` forgets them all. Rev B's BLE button ("hold = pair") will open the window too. The web page on
 the LAN and the Setup access point remain open, as before; BLE is now the stricter path.
 
-## Wi-Fi setup outside Network mode (`components/net`)
+## Wi-Fi setup with the network switch off (`components/net`)
 
-`POST /api/wifi/scan` and `POST /api/wifi/try {ssid, pass}` work in Play and Setup mode. In Play mode the radio
-comes on as a station for the scan or the attempt and goes off again; in Setup mode the station is added next to the
-access point (APSTA, and it stays so: switching back would restart the access point under a browser using it). The
-box lists only what it can join (2.4 GHz), strongest first, one entry per name. A try that joins stores the network
-(newest first, so Network mode tries it first) and leaves again; one that fails says why in words (not found, wrong
-password, unsupported security). Network mode answers 409: the box is busy joining there. A mode change during a
-probe cancels it.
+`POST /api/wifi/scan` and `POST /api/wifi/try {ssid, pass}` work with the network switch off. With the network off
+the radio comes on as a station for the scan or the attempt and goes off again; in Setup the station is added next to
+the access point (APSTA, and it stays so: switching back would restart the access point under a browser using it).
+The box lists only what it can join (2.4 GHz), strongest first, one entry per name. A try that joins stores the
+network (newest first, so the box tries it first when the network switch comes on) and leaves again; one that fails
+says why in words (not found, wrong password, unsupported security). With the network switch on the box answers 409:
+it is busy joining there. Entering Setup or turning the network switch on during a probe cancels it.
 
 Caveat: in APSTA the access point follows the station's channel, so a browser on the Setup access point may drop for a
 moment while the box tries a network on another channel. Phones on BLE are not affected.

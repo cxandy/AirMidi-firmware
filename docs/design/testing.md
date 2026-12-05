@@ -53,10 +53,10 @@ round. One-way latency, no round trip to halve.
   session back each time ([rtp-midi.md](rtp-midi.md)). It keeps the session's port open: macOS closes a session
   nobody listens to.
 - `blepeer.swift`: a BLE MIDI peripheral on the Mac (CoreBluetooth), standing in for a keyboard the box connects to;
-  `central_test.py` runs the box's BLE central against it, in Network and Play mode.
+  `central_test.py` runs the box's BLE central against it, with the network switch on and off.
 - `ble_ota.py`, `ble_ota_test.py`: firmware update over BLE (bleak), refused and accepted images.
 - `usb_test.py`: USB MIDI on an S3 box, with BLE MIDI on the other side, so a bare dev kit is enough.
-- `espnow_test.py`: the ESP-NOW cable between the C6 (TRS, Network mode) and an S3 (USB MIDI, Play mode).
+- `espnow_test.py`: the ESP-NOW cable between the C6 (TRS, network on) and an S3 (USB MIDI, network off).
 
 Run `resume_test.py` on its own: straight after `ci_test.py` in one chain, its first invitation went unanswered
 once (alone, right after: 10/10). Not pinned down; CoreMIDI has shown other order effects (see BLE above).
