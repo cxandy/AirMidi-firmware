@@ -3,7 +3,7 @@
 "use strict";
 
 const $ = (s) => document.querySelector(s);
-const HUES = { trs: "fir", ble: "slate", net: "heather", rtp: "heather", web: "salmon", usb: "fir", espnow: "salmon" };
+const HUES = { trs: "fir", ble: "slate", net: "heather", rtp: "heather", web: "salmon", usb: "fir", usbhost: "fir", espnow: "salmon" };
 let status = null;
 let last = null;  // previous status, for message rates
 let lastAt = 0;
@@ -126,6 +126,7 @@ function renderStatus() {
   const rssi = s.wifi.rssi;
   tile($("#t-signal"), "wifi", rssi ? rssi : "off", rssi ? (rssi + 100) / 70 : 0);
   renderLinks();
+  renderUsbRole();
   const trsOut = s.trs.out_switchable ? `, out type ${s.trs.out_type}` : "";
   const facts = [
     ["version", s.version],
@@ -635,6 +636,19 @@ function renderSettings() {
   if (switchable)
     document.querySelectorAll("#trs-out a").forEach((a) =>
       a.classList.toggle("on", a.dataset.v === settings.trs_out));
+  renderUsbRole();
+}
+
+function renderUsbRole() {
+  const h = status && status.usb_host;
+  const row = $("#usb-row");
+  if (!row) return;
+  // Show only when host mode is relevant (running) or when API reports it exists on s3direct.
+  const show = !!(h && (h.running || h.device_connected || h.enum_failures > 0));
+  row.hidden = !show;
+  if (!show) return;
+  const label = h.running ? (h.device_connected ? "usb host (device connected)" : "usb host (no device)") : "usb device";
+  wide($("#w-usb-role"), "usb role", label, h.running ? 1 : 0);
 }
 
 // BLE MIDI devices around (the box scans 5 s when asked); clicking one makes it the device to connect to.

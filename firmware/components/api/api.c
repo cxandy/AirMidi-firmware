@@ -23,6 +23,7 @@
 #include "power.h"
 #include "rtp_midi.h"
 #include "uart_midi.h"
+#include "usb_midi_host.h"
 
 static api_hooks_t hooks;
 
@@ -162,13 +163,24 @@ static api_reply_t get_status(const req_t *q) {
     cJSON_AddStringToObject(trs, "out_type", trs_type_name(uart_midi_out_type()));
     cJSON_AddBoolToObject(trs, "out_switchable", board()->midi_tx_alt != GPIO_NUM_NC);
 
+    // USB host status (s3direct only)
+    usb_midi_host_stats_t hs;
+    usb_midi_host_get_stats(&hs);
+    cJSON *usb_host = cJSON_AddObjectToObject(r, "usb_host");
+    cJSON_AddBoolToObject(usb_host, "running", hs.running);
+    cJSON_AddBoolToObject(usb_host, "device_connected", hs.device_connected);
+    cJSON_AddNumberToObject(usb_host, "rx_packets", hs.rx_packets);
+    cJSON_AddNumberToObject(usb_host, "tx_packets", hs.tx_packets);
+    cJSON_AddNumberToObject(usb_host, "tx_dropped", hs.tx_dropped);
+    cJSON_AddNumberToObject(usb_host, "enum_failures", hs.enum_failures);
+
     // The ports this board has (CI is internal).
     static const struct {
         int port;
         const char *name;
     } shown[] = {{PORT_TRS, "trs"},    {PORT_BLE_0, "ble1"}, {PORT_BLE_1, "ble2"},   {PORT_BLE_CENTRAL, "bledev"},
                  {PORT_NET_0, "net1"}, {PORT_NET_1, "net2"}, {PORT_RTP_0, "rtp1"},   {PORT_RTP_1, "rtp2"},
-                 {PORT_WEB, "web"},    {PORT_USB, "usb"},    {PORT_ESPNOW, "espnow"}};
+                 {PORT_WEB, "web"},    {PORT_USB, "usb"},    {PORT_USB_HOST, "usbhost"}, {PORT_ESPNOW, "espnow"}};
     cJSON *ports = cJSON_AddArrayToObject(r, "ports");
     for (size_t i = 0; i < sizeof shown / sizeof shown[0]; i++) {
         bus_port_stats_t ps;
@@ -618,6 +630,39 @@ static api_reply_t delete_ci_profile(const req_t *q) {
     return empty(200);
 }
 
+// USB host handlers
+static api_reply_t get_usb_host(const req_t *q) {
+    (void)q;
+    usb_midi_host_stats_t hs;
+    usb_midi_host_get_stats(&hs);
+    cJSON *r = cJSON_CreateObject();
+    cJSON_AddBoolToObject(r, "running", hs.running);
+    cJSON_AddBoolToObject(r, "device_connected", hs.device_connected);
+    cJSON_AddNumberToObject(r, "rx_packets", hs.rx_packets);
+    cJSON_AddNumberToObject(r, "tx_packets", hs.tx_packets);
+    cJSON_AddNumberToObject(r, "tx_dropped", hs.tx_dropped);
+    cJSON_AddNumberToObject(r, "enum_failures", hs.enum_failures);
+    return ok(r);
+}
+
+static api_reply_t post_usb_host(const req_t *q) {
+    (void)q;
+    if (!usb_midi_host_is_running()) {
+        usb_midi_host_restart_into_host();
+        // won't return
+    }
+    return ok(cJSON_CreateObject());
+}
+
+static api_reply_t post_usb_device(const req_t *q) {
+    (void)q;
+    if (usb_midi_host_is_running()) {
+        usb_midi_host_restart_into_device();
+        // won't return
+    }
+    return ok(cJSON_CreateObject());
+}
+
 // ---- routing -------------------------------------------------------------------------------------------------
 
 static const struct {
@@ -649,6 +694,9 @@ static const struct {
     {"POST", "/api/ci/report", post_ci_report},
     {"POST", "/api/ci/profile", post_ci_profile},
     {"DELETE", "/api/ci/profile", delete_ci_profile},
+    {"GET", "/api/usb/host", get_usb_host},
+    {"POST", "/api/usb/host", post_usb_host},
+    {"POST", "/api/usb/device", post_usb_device},
 };
 
 api_reply_t api_call(const char *method, const char *path, const char *body, size_t body_len) {

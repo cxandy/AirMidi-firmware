@@ -31,6 +31,7 @@
 #include "uart_midi.h"
 #include "ui_io.h"
 #include "usb_midi.h"
+#include "usb_midi_host.h"
 #include "webui.h"
 
 static const char *TAG = "airmidi";
@@ -467,7 +468,13 @@ void app_main(void) {
     airmidi_mode_t mode = settings_mode(&s);
 
     bus_start(s.sysex_timeout_ms);
-    usb_midi_start(s.name);  // S3: the console moves to USB from here on
+
+    // s3direct USB host-only test build: stay in USB host mode (OTG MIDI keyboard).
+    // No TinyUSB device/CDC fallback in this mode; flash via BOOT+replug or OTA.
+    if (!usb_midi_host_start(s.name)) {
+        usb_midi_start(s.name);  // non-s3direct boards keep normal USB device mode
+    }
+
     uart_midi_start(s.trs_out);
     ci_start();
     ble_running = settings_ble_on(&s);
