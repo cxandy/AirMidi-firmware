@@ -22,11 +22,11 @@ enum {
     PORT_NET_1,
     PORT_RTP_0,  // RTP-MIDI (AppleMIDI) session
     PORT_RTP_1,
-    PORT_WEB,     // the web UI's control surface
-    PORT_USB,     // S3 only: USB device mode (TinyUSB)
-    PORT_USB_HOST,  // S3 only: USB host mode (ESP-IDF usb_host)
-    PORT_ESPNOW,  // box-to-box
-    PORT_CI,      // the box's own MIDI-CI initiator: SysEx to and from TRS only
+    PORT_WEB,      // the web UI's control surface
+    PORT_USB,      // S3 only: USB device mode (TinyUSB)
+    PORT_USB_HOST, // S3 only: USB host mode (ESP-IDF usb_host)
+    PORT_ESPNOW,   // box-to-box
+    PORT_CI,       // the box's own MIDI-CI initiator: SysEx to and from TRS only
     PORT_COUNT
 };
 

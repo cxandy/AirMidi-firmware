@@ -178,9 +178,10 @@ static api_reply_t get_status(const req_t *q) {
     static const struct {
         int port;
         const char *name;
-    } shown[] = {{PORT_TRS, "trs"},    {PORT_BLE_0, "ble1"}, {PORT_BLE_1, "ble2"},   {PORT_BLE_CENTRAL, "bledev"},
-                 {PORT_NET_0, "net1"}, {PORT_NET_1, "net2"}, {PORT_RTP_0, "rtp1"},   {PORT_RTP_1, "rtp2"},
-                 {PORT_WEB, "web"},    {PORT_USB, "usb"},    {PORT_USB_HOST, "usbhost"}, {PORT_ESPNOW, "espnow"}};
+    } shown[] = {{PORT_TRS, "trs"},      {PORT_BLE_0, "ble1"}, {PORT_BLE_1, "ble2"},  {PORT_BLE_CENTRAL, "bledev"},
+                 {PORT_NET_0, "net1"},   {PORT_NET_1, "net2"}, {PORT_RTP_0, "rtp1"},  {PORT_RTP_1, "rtp2"},
+                 {PORT_WEB, "web"},      {PORT_USB, "usb"},    {PORT_USB_HOST, "usbhost"},
+                 {PORT_ESPNOW, "espnow"}};
     cJSON *ports = cJSON_AddArrayToObject(r, "ports");
     for (size_t i = 0; i < sizeof shown / sizeof shown[0]; i++) {
         bus_port_stats_t ps;

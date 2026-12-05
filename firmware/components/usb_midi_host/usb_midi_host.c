@@ -1,4 +1,4 @@
-// USB MIDI Host mode on the S3's USB port (ESP-IDF usb_host + MIDI 1.0 class).
+﻿// USB MIDI Host mode on the S3's USB port (ESP-IDF usb_host + MIDI 1.0 class).
 // At startup: if a USB MIDI device is connected via OTG cable, we stay in host mode
 // (PORT_USB_HOST for MIDI in/out). Otherwise we fall back to TinyUSB device mode.
 
@@ -22,11 +22,11 @@
 
 static const char *TAG = "usb_host_midi";
 
-#define BACKLOG 32  // packets waiting for room in the output queue
+#define BACKLOG 32            // packets waiting for room in the output queue
 #define PROBE_TIMEOUT_MS 500  // time to wait for device enumeration
 
 // USB MIDI 1.0 class codes
-#define USB_CLASS_AUDIO            0x01
+#define USB_CLASS_AUDIO 0x01
 #define USB_SUBCLASS_MIDISTREAMING 0x03
 
 static midi1_in_t parser;
@@ -139,7 +139,7 @@ static void usb_on_up(void *ctx) {
 }
 
 static const bus_output_ops_t ops = {
-    .write = usb_write, .flush = usb_flush, .room = usb_room, .on_up = usb_on_up, .byte_stream = true
+    .write = usb_write, .flush = usb_flush, .room = usb_room, .on_up = usb_on_up, .byte_stream = true,
 };
 
 // ---- host task (runs on core 0) -------------------------------------------------------------------------------
@@ -177,7 +177,7 @@ static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg) {
     esp_err_t err;
     switch (msg->event) {
         case USB_HOST_CLIENT_EVENT_NEW_DEV: {
-            if (stats.device_connected || device_handle) break; // already have one
+            if (stats.device_connected || device_handle) break;  // already have one
             err = usb_host_device_open(client_handle, msg->new_dev.address, &device_handle);
             if (err != ESP_OK) {
                 ESP_LOGW(TAG, "Device open failed: %s", esp_err_to_name(err));
@@ -206,11 +206,11 @@ static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg) {
                 uint8_t dtype = p[idx + 1];
 
                 if (dtype == 0x04 && len >= 9) {  // Interface descriptor
-                    uint8_t iface_num   = p[idx + 2];
+                    uint8_t iface_num = p[idx + 2];
                     uint8_t alt_setting = p[idx + 3];
-                    uint8_t n_eps       = p[idx + 4];
+                    uint8_t n_eps = p[idx + 4];
                     uint8_t iface_class = p[idx + 5];
-                    uint8_t iface_sub   = p[idx + 6];
+                    uint8_t iface_sub = p[idx + 6];
 
                     if (iface_class == USB_CLASS_AUDIO && iface_sub == USB_SUBCLASS_MIDISTREAMING) {
                         err = usb_host_interface_claim(client_handle, device_handle, iface_num, alt_setting);
@@ -273,8 +273,14 @@ static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg) {
                         } else {
                             usb_host_interface_release(client_handle, device_handle, claimed_iface);
                             interface_claimed = false;
-                            if (in_transfer) { usb_host_transfer_free(in_transfer); in_transfer = NULL; }
-                            if (out_transfer) { usb_host_transfer_free(out_transfer); out_transfer = NULL; }
+                            if (in_transfer) {
+                                usb_host_transfer_free(in_transfer);
+                                in_transfer = NULL;
+                            }
+                            if (out_transfer) {
+                                usb_host_transfer_free(out_transfer);
+                                out_transfer = NULL;
+                            }
                         }
                     }
                 }
@@ -306,8 +312,14 @@ static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg) {
             ESP_LOGI(TAG, "MIDI device disconnected");
             stats.device_connected = false;
             bus_set_up(PORT_USB_HOST, false);
-            if (in_transfer) { usb_host_transfer_free(in_transfer); in_transfer = NULL; }
-            if (out_transfer) { usb_host_transfer_free(out_transfer); out_transfer = NULL; }
+            if (in_transfer) {
+                usb_host_transfer_free(in_transfer);
+                in_transfer = NULL;
+            }
+            if (out_transfer) {
+                usb_host_transfer_free(out_transfer);
+                out_transfer = NULL;
+            }
             if (device_handle) {
                 usb_host_device_close(client_handle, device_handle);
                 device_handle = NULL;
@@ -367,10 +379,11 @@ bool usb_midi_host_start(const char *name) {
     usb_host_client_config_t client_cfg = {
         .is_synchronous = false,
         .max_num_event_msg = 10,
-        .async = {
-            .client_event_callback = client_event_cb,
-            .callback_arg = NULL,
-        },
+        .async =
+            {
+                .client_event_callback = client_event_cb,
+                .callback_arg = NULL,
+            },
     };
     err = usb_host_client_register(&client_cfg, &client_handle);
     if (err != ESP_OK) {
@@ -418,19 +431,5 @@ void usb_midi_host_restart_into_host(void) {
 
 void usb_midi_host_restart_into_device(void) {
     want_host_magic = 0;
-    esp_restart();
-}
-
-void usb_midi_host_get_stats(usb_midi_host_stats_t *out) { *out = stats; }
-
-bool usb_midi_host_is_running(void) { return stats.running; }
-
-void usb_midi_host_restart_into_host(void) {
-    want_host_mode = true;
-    esp_restart();
-}
-
-void usb_midi_host_restart_into_device(void) {
-    want_host_mode = false;
     esp_restart();
 }
