@@ -41,6 +41,7 @@ static usb_transfer_t *in_transfer;
 static usb_transfer_t *out_transfer;
 static volatile bool out_transfer_busy;
 static bool interface_claimed;
+static uint8_t claimed_iface_num;
 static TaskHandle_t host_task_handle;
 static volatile bool host_task_stop;
 
@@ -138,9 +139,11 @@ static void usb_on_up(void *ctx) {
     out_transfer_busy = false;
 }
 
-static const bus_output_ops_t ops = {
-    .write = usb_write, .flush = usb_flush, .room = usb_room, .on_up = usb_on_up, .byte_stream = true,
-};
+static const bus_output_ops_t ops = {.write = usb_write,
+                                     .flush = usb_flush,
+                                     .room = usb_room,
+                                     .on_up = usb_on_up,
+                                     .byte_stream = true};
 
 // ---- host task (runs on core 0) -------------------------------------------------------------------------------
 
@@ -197,7 +200,6 @@ static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg) {
             uint16_t total = config_desc->wTotalLength;
             uint16_t idx = 0;
             bool found = false;
-            uint8_t claimed_iface = 0;
 
             while (idx < total && !found) {
                 if (idx + 1 >= total) break;
@@ -220,7 +222,7 @@ static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg) {
                             continue;
                         }
                         interface_claimed = true;
-                        claimed_iface = iface_num;
+                        claimed_iface_num = iface_num;
 
                         uint16_t idx2 = idx + len;
                         while (idx2 < total) {
@@ -271,7 +273,7 @@ static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg) {
                             found = true;
                             break;
                         } else {
-                            usb_host_interface_release(client_handle, device_handle, claimed_iface);
+                            usb_host_interface_release(client_handle, device_handle, claimed_iface_num);
                             interface_claimed = false;
                             if (in_transfer) {
                                 usb_host_transfer_free(in_transfer);
@@ -292,6 +294,8 @@ static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg) {
                 stats.device_connected = true;
                 n_backlog = 0;
                 out_transfer_busy = false;
+                midi1_in_init(&parser, 0);
+                usbmidi_tx_init(&tx, 0);
                 if (in_transfer) {
                     err = usb_host_transfer_submit(in_transfer);
                     if (err != ESP_OK) ESP_LOGW(TAG, "Initial IN submit failed: %s", esp_err_to_name(err));
@@ -312,6 +316,8 @@ static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg) {
             ESP_LOGI(TAG, "MIDI device disconnected");
             stats.device_connected = false;
             bus_set_up(PORT_USB_HOST, false);
+            n_backlog = 0;
+            out_transfer_busy = false;
             if (in_transfer) {
                 usb_host_transfer_free(in_transfer);
                 in_transfer = NULL;
@@ -320,11 +326,15 @@ static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg) {
                 usb_host_transfer_free(out_transfer);
                 out_transfer = NULL;
             }
+            if (interface_claimed && device_handle) {
+                usb_host_interface_release(client_handle, device_handle, claimed_iface_num);
+            }
             if (device_handle) {
                 usb_host_device_close(client_handle, device_handle);
                 device_handle = NULL;
             }
             interface_claimed = false;
+            claimed_iface_num = 0;
             break;
         }
 
