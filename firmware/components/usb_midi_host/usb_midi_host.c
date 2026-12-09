@@ -139,11 +139,8 @@ static void usb_on_up(void *ctx) {
     out_transfer_busy = false;
 }
 
-static const bus_output_ops_t ops = {.write = usb_write,
-                                     .flush = usb_flush,
-                                     .room = usb_room,
-                                     .on_up = usb_on_up,
-                                     .byte_stream = true};
+static const bus_output_ops_t ops = {
+    .write = usb_write, .flush = usb_flush, .room = usb_room, .on_up = usb_on_up, .byte_stream = true};
 
 // ---- host task (runs on core 0) -------------------------------------------------------------------------------
 

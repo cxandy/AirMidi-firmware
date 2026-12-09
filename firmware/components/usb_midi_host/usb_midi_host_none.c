@@ -1,7 +1,7 @@
 // Boards without USB OTG host support (C6, etc.): no USB MIDI Host.
-#include "usb_midi_host.h"
-
 #include <string.h>
+
+#include "usb_midi_host.h"
 
 bool usb_midi_host_start(const char *name) {
     (void)name;
