@@ -469,10 +469,11 @@ void app_main(void) {
 
     bus_start(s.sysex_timeout_ms);
 
-    // s3direct USB host-only test build: stay in USB host mode (OTG MIDI keyboard).
-    // No TinyUSB device/CDC fallback in this mode; flash via BOOT+replug or OTA.
+    // s3direct: probe the USB port for a MIDI device (OTG cable). A found device keeps us in host mode; otherwise the
+    // host stack is torn down, the PHY comes back, and TinyUSB presents the box as a USB MIDI device as on other
+    // boards.
     if (!usb_midi_host_start(s.name)) {
-        usb_midi_start(s.name);  // non-s3direct boards keep normal USB device mode
+        usb_midi_start(s.name);
     }
 
     uart_midi_start(s.trs_out);

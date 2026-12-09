@@ -22,8 +22,9 @@
 
 static const char *TAG = "usb_host_midi";
 
-#define BACKLOG 32            // packets waiting for room in the output queue
-#define PROBE_TIMEOUT_MS 500  // time to wait for device enumeration
+#define BACKLOG 32              // packets waiting for room in the output queue
+#define PROBE_TIMEOUT_MS 1000   // boot probe: a MIDI device must answer within this, or we go back to device mode
+#define FORCED_TIMEOUT_MS 3000  // host mode asked for from the web UI: stay in host mode even with no device
 
 // USB MIDI 1.0 class codes
 #define USB_CLASS_AUDIO 0x01
@@ -44,9 +45,12 @@ static bool interface_claimed;
 static uint8_t claimed_iface_num;
 static TaskHandle_t host_task_handle;
 static volatile bool host_task_stop;
+static volatile bool host_task_done;
 
-static RTC_NOINIT_ATTR uint32_t want_host_magic;
-#define HOST_MAGIC 0x484F5354u  // "HOST"
+// Survives a software restart, so a role picked in the web UI holds over the reboot.
+static RTC_NOINIT_ATTR uint32_t boot_choice;
+#define HOST_MAGIC 0x484F5354u    // "HOST": stay in host mode even when no device shows up
+#define DEVICE_MAGIC 0x44455643u  // "DEVC": skip the probe entirely, go straight to device mode
 
 // ---- receive (host task) --------------------------------------------------------------------------------------
 
@@ -159,6 +163,7 @@ static void host_task(void *arg) {
             }
         }
     }
+    host_task_done = true;
     vTaskDelete(NULL);
 }
 
@@ -354,12 +359,17 @@ bool usb_midi_host_start(const char *name) {
     (void)name;
     if (!is_s3direct_board()) return false;
 
-    // If user asked to force host mode on next boot, probe longer.
-    const bool forced = (want_host_magic == HOST_MAGIC);
-    want_host_magic = 0;
-    const int timeout_ms = forced ? 3000 : PROBE_TIMEOUT_MS;
+    // The role picked in the web UI lasts for one boot; auto-detect is the default.
+    const uint32_t choice = boot_choice;
+    boot_choice = 0;
+    if (choice == DEVICE_MAGIC) {
+        ESP_LOGI(TAG, "USB device mode was asked for, skipping the host probe");
+        return false;
+    }
+    const bool forced = (choice == HOST_MAGIC);
+    const int timeout_ms = forced ? FORCED_TIMEOUT_MS : PROBE_TIMEOUT_MS;
 
-    ESP_LOGI(TAG, "Starting USB MIDI host probe (%d ms)...", timeout_ms);
+    ESP_LOGI(TAG, "Probing for a USB MIDI device (%d ms)...", timeout_ms);
 
     usb_host_config_t host_cfg = {
         .skip_phy_setup = false,
@@ -402,14 +412,8 @@ bool usb_midi_host_start(const char *name) {
     }
 
     host_task_stop = false;
+    host_task_done = false;
     xTaskCreatePinnedToCore(host_task, "usb_host_midi", 4096, NULL, 5, &host_task_handle, 0);
-
-    // Host-only test mode: stay in host mode even if no device is present yet.
-    // This makes bring-up deterministic (no fallback to TinyUSB device). Hot-plug works.
-    stats.running = true;
-    midi1_in_init(&parser, 0);
-    usbmidi_tx_init(&tx, 0);
-    bus_register_output(PORT_USB_HOST, &ops, NULL);
 
     int waited = 0;
     while (waited < timeout_ms && !stats.device_connected) {
@@ -417,12 +421,48 @@ bool usb_midi_host_start(const char *name) {
         waited += 20;
     }
 
-    if (stats.device_connected) {
-        ESP_LOGI(TAG, "Host mode active, MIDI device connected");
-    } else {
-        ESP_LOGW(TAG, "Host mode active, no MIDI device yet (waiting for hot-plug/replug)");
+    if (stats.device_connected || forced) {
+        stats.running = true;
+        midi1_in_init(&parser, 0);
+        usbmidi_tx_init(&tx, 0);
+        bus_register_output(PORT_USB_HOST, &ops, NULL);
+        if (stats.device_connected) {
+            ESP_LOGI(TAG, "Host mode active, MIDI device connected");
+        } else {
+            ESP_LOGW(TAG, "Host mode active, waiting for a MIDI device to be plugged in");
+        }
+        return true;
     }
-    return true;
+
+    // No device: hand the PHY back so TinyUSB can present the box as a USB MIDI device.
+    ESP_LOGI(TAG, "No USB MIDI device within %d ms, using USB device mode", timeout_ms);
+    host_task_stop = true;
+    // Only touch the host stack once the event task is gone: handle_events is not safe from two tasks.
+    for (int i = 0; i < 40 && !host_task_done; i++) vTaskDelay(pdMS_TO_TICKS(5));
+
+    if (client_handle) {
+        usb_host_client_deregister(client_handle);
+        client_handle = NULL;
+    }
+    usb_host_device_free_all();
+    uint32_t flags = 0;
+    for (int guard = 0; guard < 20; guard++) {
+        err = usb_host_lib_handle_events(pdMS_TO_TICKS(50), &flags);
+        if (flags & USB_HOST_LIB_EVENT_FLAGS_ALL_FREE) break;
+        if (err == ESP_ERR_TIMEOUT) continue;
+    }
+    usb_host_lib_set_root_port_power(false);
+    usb_host_uninstall();
+
+    stats.running = false;
+    stats.device_connected = false;
+    device_handle = NULL;
+    in_transfer = NULL;
+    out_transfer = NULL;
+    interface_claimed = false;
+    claimed_iface_num = 0;
+    host_task_handle = NULL;
+    return false;
 }
 
 void usb_midi_host_get_stats(usb_midi_host_stats_t *out) {
@@ -431,12 +471,13 @@ void usb_midi_host_get_stats(usb_midi_host_stats_t *out) {
 
 bool usb_midi_host_is_running(void) { return stats.running; }
 
+// The next boot reads boot_choice once, so 0 (auto-detect) and DEVICE_MAGIC stay different answers.
 void usb_midi_host_restart_into_host(void) {
-    want_host_magic = HOST_MAGIC;
+    boot_choice = HOST_MAGIC;
     esp_restart();
 }
 
 void usb_midi_host_restart_into_device(void) {
-    want_host_magic = 0;
+    boot_choice = DEVICE_MAGIC;
     esp_restart();
 }

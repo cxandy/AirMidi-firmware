@@ -8,8 +8,9 @@
 #include <stdint.h>
 
 // Start USB Host MIDI stack. Call early in app_main.
-// On s3direct: probes for a device for ~500 ms. If found, stays in host mode.
-// If not found, uninstalls host stack, returns PHY, and starts TinyUSB device mode.
+// On s3direct: probes for a device for ~1 s. If found, stays in host mode. If not found, uninstalls the host stack,
+// returns the PHY, and returns false so the caller starts TinyUSB device mode. A role picked in the web UI wins for
+// the next boot only: host mode with no device waits instead of falling back, device mode skips the probe.
 // On other boards: does nothing (returns false).
 bool usb_midi_host_start(const char *name);
 
