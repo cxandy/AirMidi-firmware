@@ -137,7 +137,16 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
 .portal-url { display: flex; align-items: center; gap: calc(30 * var(--u)); margin: calc(20 * var(--u)) 0; }
 .portal-url .value { color: var(--heather-d); }
 .portal .note a, #wifi-addr a { color: var(--heather-d); }  /* an address is a link */
-#to-network-ask a, #ask a, #setup-link { color: var(--ac); }  /* the actions the page asks about or opens */
+#setup-link { color: var(--ac); }  /* the actions the page asks about or opens */
+
+/* A question the page asks is answered by two blocks, not by two underlined words: a tap that restarts the box has to
+   read as a control. Flat as everything else here - colour and space, no border, no corner, no shadow. The line loses
+   .note's 70% opacity, which would drain the colour out of the blocks; the text it carries keeps that tone instead. */
+#ask, #to-network-ask, #usb-ask { opacity: 1; color: rgba(165, 176, 182, .7); }
+#ask a, #to-network-ask a, #usb-ask a { display: inline-block; line-height: 1;
+  padding: calc(16 * var(--u)) calc(30 * var(--u)); background: rgba(165, 176, 182, .16); color: var(--n); }
+#ask-go, #to-network-go, #usb-ask-go { background: var(--ac); color: var(--bg); margin-right: calc(24 * var(--u)); }
+#ask a:active, #to-network-ask a:active, #usb-ask a:active { opacity: .7; }
 
 /* the wifi page: one scan action above the list of what it finds */
 #wifi-scan, #to-network { width: auto; gap: calc(30 * var(--u)); margin-bottom: calc(40 * var(--u)); }
@@ -195,7 +204,9 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
   #found a, #ble-found a { display: flex; align-items: center; flex: 1; min-height: 44px; }
 
   .note { min-height: 20px; }
-  #wifi-msg a, #to-network-ask a, #ask a, #setup-link { padding: 10px 4px; }
+  #wifi-msg a, #setup-link { padding: 10px 4px; }
+  #ask a, #to-network-ask a, #usb-ask a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; }
+  #ask-go, #to-network-go, #usb-ask-go { margin-right: 10px; }
 
   .facts { gap: 8px 20px; margin-bottom: 28px; }
   .facts dt, .facts dd { font-size: 14px; }
