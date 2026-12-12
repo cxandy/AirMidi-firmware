@@ -269,7 +269,9 @@ static void client_event_cb(const usb_host_client_event_msg_t *msg, void *arg) {
                             idx2 += len2;
                         }
 
-                        if (in_transfer && out_transfer) {
+                        // A device may expose only one direction (a sound module with an OUT endpoint, a keyboard with
+                        // only IN): claim what there is instead of rejecting the device.
+                        if (in_transfer || out_transfer) {
                             found = true;
                             break;
                         } else {
