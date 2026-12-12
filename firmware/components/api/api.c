@@ -167,6 +167,7 @@ static api_reply_t get_status(const req_t *q) {
     usb_midi_host_stats_t hs;
     usb_midi_host_get_stats(&hs);
     cJSON *usb_host = cJSON_AddObjectToObject(r, "usb_host");
+    cJSON_AddBoolToObject(usb_host, "supported", usb_midi_host_supported());
     cJSON_AddBoolToObject(usb_host, "running", hs.running);
     cJSON_AddBoolToObject(usb_host, "device_connected", hs.device_connected);
     cJSON_AddNumberToObject(usb_host, "rx_packets", hs.rx_packets);
@@ -647,18 +648,20 @@ static api_reply_t get_usb_host(const req_t *q) {
 
 static api_reply_t post_usb_host(const req_t *q) {
     (void)q;
+    if (!usb_midi_host_supported()) return error(400, "this board's usb port has no host mode");
     if (!usb_midi_host_is_running()) {
-        usb_midi_host_restart_into_host();
-        // won't return
+        usb_midi_host_choose_host();  // one boot only: a power cycle goes back to auto-detect
+        restart_after(500);           // the reply goes out first
     }
     return ok(cJSON_CreateObject());
 }
 
 static api_reply_t post_usb_device(const req_t *q) {
     (void)q;
+    if (!usb_midi_host_supported()) return error(400, "this board's usb port has no host mode");
     if (usb_midi_host_is_running()) {
-        usb_midi_host_restart_into_device();
-        // won't return
+        usb_midi_host_choose_device();
+        restart_after(500);
     }
     return ok(cJSON_CreateObject());
 }

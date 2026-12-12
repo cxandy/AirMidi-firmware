@@ -639,17 +639,52 @@ function renderSettings() {
   renderUsbRole();
 }
 
+// A role picked here lasts for the next boot only: a power cycle goes back to auto-detect. Host mode does not probe,
+// so a keyboard that boots slowly is still found whenever it shows up.
 function renderUsbRole() {
   const h = status && status.usb_host;
   const row = $("#usb-row");
   if (!row) return;
-  // Show only when host mode is relevant (running) or when API reports it exists on s3direct.
-  const show = !!(h && (h.running || h.device_connected || h.enum_failures > 0));
-  row.hidden = !show;
-  if (!show) return;
-  const label = h.running ? (h.device_connected ? "usb host (device connected)" : "usb host (no device)") : "usb device";
-  wide($("#w-usb-role"), "usb role", label, h.running ? 1 : 0);
+  row.hidden = !(h && h.supported);
+  $("#usb-note").hidden = row.hidden;
+  if (row.hidden) return;
+  document.querySelectorAll("#usb-role a").forEach((a) =>
+    a.classList.toggle("on", a.dataset.v === (h.running ? "host" : "device")));
+  $("#usb-note").textContent =
+    (h.running ? (h.device_connected ? "usb host, a device is connected" : "usb host, nothing plugged in yet")
+               : "usb device") +
+    ". one boot only: the next power-up goes back to auto-detect, so plug the device in before switching on.";
 }
+
+async function switchUsbRole(role) {
+  $("#settings-msg").textContent = `restarting into usb ${role}…`;
+  try {
+    await post(`/api/usb/${role}`, {});
+  } catch (e) {
+    // the restart takes the answer with it
+  }
+  for (let i = 0; i < 40; i++) {  // the box is usually back in a few seconds
+    await sleep(1000);
+    try {
+      await api("/api/status");
+      location.reload();
+      return;
+    } catch (e) {
+      // still rebooting
+    }
+  }
+  $("#settings-msg").textContent = "the box did not answer yet: reload this page in a moment";
+}
+
+document.querySelectorAll("#usb-role a").forEach((a) => (a.onclick = () => {
+  const want = a.dataset.v;
+  const h = status && status.usb_host;
+  if (!h || want === (h.running ? "host" : "device")) return;  // already there
+  askLink(want === "host"
+      ? "usb host restarts the box: it stops being a midi device on the computer, and this page goes too."
+      : "usb device restarts the box: the keyboard on the usb-c port stops for about 3 s, and this page goes too.",
+    () => switchUsbRole(want));
+}));
 
 // BLE MIDI devices around (the box scans 5 s when asked); clicking one makes it the device to connect to.
 let bleTimer = null;

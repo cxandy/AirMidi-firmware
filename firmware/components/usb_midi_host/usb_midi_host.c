@@ -14,7 +14,6 @@
 #include "esp_check.h"
 #include "esp_log.h"
 #include "esp_rom_sys.h"
-#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "usb/usb_host.h"
@@ -22,9 +21,8 @@
 
 static const char *TAG = "usb_host_midi";
 
-#define BACKLOG 32              // packets waiting for room in the output queue
-#define PROBE_TIMEOUT_MS 1000   // boot probe: a MIDI device must answer within this, or we go back to device mode
-#define FORCED_TIMEOUT_MS 3000  // host mode asked for from the web UI: stay in host mode even with no device
+#define BACKLOG 32             // packets waiting for room in the output queue
+#define PROBE_TIMEOUT_MS 1000  // boot probe: a MIDI device must answer within this, or we go back to device mode
 
 // USB MIDI 1.0 class codes
 #define USB_CLASS_AUDIO 0x01
@@ -355,9 +353,11 @@ static bool is_s3direct_board(void) {
 #endif
 }
 
+bool usb_midi_host_supported(void) { return is_s3direct_board(); }
+
 bool usb_midi_host_start(const char *name) {
     (void)name;
-    if (!is_s3direct_board()) return false;
+    if (!usb_midi_host_supported()) return false;
 
     // The role picked in the web UI lasts for one boot; auto-detect is the default.
     const uint32_t choice = boot_choice;
@@ -367,9 +367,15 @@ bool usb_midi_host_start(const char *name) {
         return false;
     }
     const bool forced = (choice == HOST_MAGIC);
-    const int timeout_ms = forced ? FORCED_TIMEOUT_MS : PROBE_TIMEOUT_MS;
+    // Auto-detect probes for a second. A role picked from the web UI does not: host mode waits for the device however
+    // long it takes (a keyboard that boots slowly still shows up), so booting is not held up either.
+    const int timeout_ms = forced ? 0 : PROBE_TIMEOUT_MS;
 
-    ESP_LOGI(TAG, "Probing for a USB MIDI device (%d ms)...", timeout_ms);
+    if (forced) {
+        ESP_LOGI(TAG, "Host mode was asked for, waiting for a device");
+    } else {
+        ESP_LOGI(TAG, "Probing for a USB MIDI device (%d ms)...", timeout_ms);
+    }
 
     usb_host_config_t host_cfg = {
         .skip_phy_setup = false,
@@ -472,12 +478,6 @@ void usb_midi_host_get_stats(usb_midi_host_stats_t *out) {
 bool usb_midi_host_is_running(void) { return stats.running; }
 
 // The next boot reads boot_choice once, so 0 (auto-detect) and DEVICE_MAGIC stay different answers.
-void usb_midi_host_restart_into_host(void) {
-    boot_choice = HOST_MAGIC;
-    esp_restart();
-}
+void usb_midi_host_choose_host(void) { boot_choice = HOST_MAGIC; }
 
-void usb_midi_host_restart_into_device(void) {
-    boot_choice = DEVICE_MAGIC;
-    esp_restart();
-}
+void usb_midi_host_choose_device(void) { boot_choice = DEVICE_MAGIC; }
