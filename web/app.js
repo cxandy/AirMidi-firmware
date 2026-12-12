@@ -802,6 +802,8 @@ function setWifiBusy(on) {
 // Leaving setup closes the access point under this page, so the answer may never come back. The network switch has
 // to go on in the same save: setup keeps the box off Wi-Fi until it is left.
 async function switchToNetwork() {
+  // The access point goes with the reply (or the restart after it): say where the box will be before the page dies.
+  if (status) wifiMsg(`leaving setup: rejoin your own wi-fi and open ${status.name}.local`, "good");
   try {
     await post("/api/settings", { setup: false, network: true });
   } catch (e) {
@@ -823,12 +825,12 @@ function wifiTryJoined(ssid, ip) {
   }
   // In setup this page is the box's only way in, and leaving closes the access point under the phone. So it stays
   // put until the tap that leaves: no countdown, no page that dies while it is being read.
-  const note = `joined ${ssid} (${ip}); saved. still in setup: restart it onto your wi-fi when you are ready · `;
+  const note = `joined ${ssid} (${ip}); saved. still in setup · `;
   const el = wifiMsg(note, "good");
-  const restart = document.createElement("a");
-  restart.textContent = "restart";
-  restart.onclick = switchToNetwork;
-  el.appendChild(restart);
+  const go = document.createElement("a");
+  go.textContent = "switch to wi-fi when you are ready";
+  go.onclick = switchToNetwork;
+  el.appendChild(go);
 }
 
 // The phone app's pair of endpoints: try once from the box's radio, store only if it joins. The access point

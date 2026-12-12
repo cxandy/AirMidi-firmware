@@ -273,10 +273,11 @@ status 页的三个开关和 Setup 入口、settings 页的几项（`s3direct` �
 2. 打开 `http://192.168.4.1`，进入 wifi 页：点 `scan` 扫描附近网络，点一个结果会填入名字并直接到密码框；
    也可以手动输入 SSID 和密码，点 `+`。盒子**先试连，成功才保存**，密码错不会覆盖已存列表。只支持 2.4 GHz
    和开放/WPA2 类网络，企业认证（802.1X）不支持。手机 App 也能扫描并试连；
-3. Setup 里试连成功后，页面提示网络已保存，但**盒子留在 Setup**，不会自己切走。点提示里的 `restart` 才离开 Setup
-   并把网络开关打开（蓝牙开关跟着变的话，盒子会顺带重启一次）。切过去时热点关闭、当前网页断开，这是正常的。也可以到
-   wifi 页点 `leave setup and use wi-fi`（同样会把网络开关一起打开），或点面板上的 NET（Network 预设，会同时关掉
-   蓝牙）；status 页的 `leave setup` 只关 Setup，网络开关还关着的话网页会直接断开；
+3. Setup 里试连成功后，页面提示网络已保存，但**盒子留在 Setup**，不会自己切走。点提示里的
+   `switch to wi-fi when you are ready` 才离开 Setup 并把网络开关打开（蓝牙开关跟着变的话，盒子会顺带重启
+   一次）。切过去时热点关闭、当前网页断开，页面会先告诉你之后打开 `http://<名字>.local`。也可以到 wifi 页点
+   `leave setup and use wi-fi`（同样会把网络开关一起打开），或点面板上的 NET（Network 预设，会同时关掉蓝牙）；
+   status 页的 `leave setup` 只关 Setup，网络开关还关着的话网页会直接断开；
 4. 盒子加入网络后，网页地址变成 `http://<名字>.local`；status 页的 `wifi` 一行会显示状态和拿到的 IP。
    打不开就先去路由器里找盒子的 IP。蓝牙和网络同时开着时网络 MIDI 会慢约 16 ms，不需要 BLE 就在 status 页
    把蓝牙关掉（会重启一次）。
