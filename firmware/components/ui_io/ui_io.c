@@ -109,6 +109,11 @@ void ui_start(void (*on_button)(int key, button_event_t ev)) {
     ESP_ERROR_CHECK(esp_timer_start_periodic(t, PERIOD_US));
 }
 
+void ui_boot_on(void) {
+    const board_t *b = board();
+    if (b->led != GPIO_NUM_NC) gpio_set_level(b->led, 1);  // board_init set the pin up and left it off
+}
+
 void ui_set_led(led_state_t s) { led = s; }
 
 void ui_set_panel(const panel_state_t *s) {

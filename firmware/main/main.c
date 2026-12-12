@@ -462,6 +462,8 @@ void app_main(void) {
     kept_check();
     // Woken from deep sleep by PWR: only a hold starts the box, a knock sends it back to sleep (before the radios).
     if (b->panel) power_confirm_wake(b->panel_button[PANEL_PWR]);
+    // Show life at once: the USB host probe below can spend a second before anything else happens.
+    ui_boot_on();
     settings_ok = nvs_settings_init() == ESP_OK;
     settings_t s;
     nvs_settings_get(&s);

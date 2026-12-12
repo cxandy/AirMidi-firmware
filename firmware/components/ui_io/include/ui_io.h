@@ -11,6 +11,10 @@
 // this starts (the hold that woke the box) reports nothing until it has been released.
 void ui_start(void (*on_button)(int key, button_event_t ev));
 
+// Rev A: light the LED at once, before the radio stacks and the tick start. A slow boot (the USB host probe waits
+// for a device) should not look dead. ui_start takes over with the normal pattern.
+void ui_boot_on(void);
+
 // Rev A: what the LED should show; MIDI activity (from the bus) flickers it in LED_CONNECTED.
 void ui_set_led(led_state_t s);
 
