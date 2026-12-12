@@ -148,15 +148,21 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
 #ask a:active, #to-network-ask a:active, #usb-ask a:active, #setup-link:active { opacity: .6; }
 
 /* the wifi page: one scan action above the list of what it finds */
-#wifi-scan, #to-network { width: auto; gap: calc(30 * var(--u)); margin-bottom: calc(40 * var(--u)); }
+#wifi-scan, #to-network { width: auto; height: calc(76 * var(--u)); gap: calc(30 * var(--u));
+  margin-bottom: calc(40 * var(--u)); opacity: 1; }
+/* the word beside those two glyphs is the action itself, so it takes the accent and a size a thumb can find. The row
+   cannot keep a bare icon's 55%, which would drain the accent out of the word; the icon keeps that tone itself. */
+#wifi-scan svg, #to-network svg { opacity: .6; }
+#wifi-scan span, #to-network span { color: var(--ac); font-size: calc(40 * var(--u)); }
 #to-network-ask { margin-bottom: calc(40 * var(--u)); }
 #found:empty { display: none; }
 #wifi-msg.good { color: var(--fir-d); opacity: 1; }
 #wifi-msg.bad { color: var(--salmon-d); opacity: 1; }
 #wifi-msg a { color: var(--ac); }
-/* The other taps sit inside rows - a name in a list, a glyph beside the word, an address beside the copy icon - so the
-   line runs under the word itself instead of under the row, and says "this one" the same way the answers above do. */
-#found a, #ble-found a, #wifi-addr-local, #to-network-url, #wifi-msg a, #wifi-scan span, #to-network span {
+/* The other taps sit inside rows - a glyph beside the word, an address beside the copy icon, a link in a message - so
+   the line runs under the word itself instead of under the row, and says "this one" the same way the answers above do.
+   A name in a scan list carries no line: the row is the target, and a list of them read as a list. */
+#wifi-addr-local, #to-network-url, #wifi-msg a, #wifi-scan span, #to-network span {
   text-decoration: underline; text-decoration-thickness: calc(3 * var(--u));
   text-underline-offset: calc(7 * var(--u)); }
 #w-ssid.busy, #w-pass.busy, #add-net.busy, #wifi-scan.busy, #found.busy, #to-network.busy {
@@ -191,6 +197,7 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
   .glyph { width: 44px; height: 44px; flex: none; }
   .glyph svg { width: 22px; height: 22px; }
   #wifi-scan, #to-network { height: 44px; }
+  #wifi-scan span, #to-network span { font-size: 18px; }
 
   /* text rows: the whole row is the target, and 18px keeps iOS from zooming the page when the keyboard opens */
   .wide { width: 100%; height: 48px; }
@@ -206,7 +213,7 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
   .list li { height: 52px; font-size: 18px; gap: 12px; justify-content: space-between; }
   .list li > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #found a, #ble-found a { display: flex; align-items: center; flex: 1; min-height: 44px; }
-  #found a, #ble-found a, #wifi-addr-local, #to-network-url, #wifi-msg a, #wifi-scan span, #to-network span {
+  #wifi-addr-local, #to-network-url, #wifi-msg a, #wifi-scan span, #to-network span {
     text-decoration-thickness: 2px; text-underline-offset: 4px; }
 
   .note { min-height: 20px; }

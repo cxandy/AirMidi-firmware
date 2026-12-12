@@ -748,7 +748,6 @@ editable($("#w-sysex"), "sysex wait", () => String(settings.sysex_timeout_ms),
 let newSsid = "", newPass = "";
 let networks = [];
 let wifiTrying = false;
-let wifiSwitchTimer = null;
 
 async function loadNetworks() {
   networks = (await api("/api/wifi")).networks;
@@ -775,7 +774,6 @@ function renderNetworks() {
       <a class="glyph" data-ssid="${esc(n)}" title="forget"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></a></li>`)
     .join("") || `<li>no networks stored</li>`;
   document.querySelectorAll("#networks .glyph").forEach((g) => (g.onclick = async () => {
-    clearWifiSwitch();
     await api("/api/wifi?ssid=" + encodeURIComponent(g.dataset.ssid), { method: "DELETE" });
     loadNetworks();
   }));
@@ -801,16 +799,9 @@ function setWifiBusy(on) {
   if (status) renderWifiSwitch();
 }
 
-function clearWifiSwitch() {
-  if (!wifiSwitchTimer) return;
-  clearTimeout(wifiSwitchTimer);
-  wifiSwitchTimer = null;
-}
-
 // Leaving setup closes the access point under this page, so the answer may never come back. The network switch has
 // to go on in the same save: setup keeps the box off Wi-Fi until it is left.
 async function switchToNetwork() {
-  clearWifiSwitch();
   try {
     await post("/api/settings", { setup: false, network: true });
   } catch (e) {
@@ -830,16 +821,14 @@ function wifiTryJoined(ssid, ip) {
     wifiMsg(`joined ${ssid} (${ip}); saved`, "good");
     return;
   }
-  const el = wifiMsg(`joined ${ssid} (${ip}); saved. leaving setup for it in 3 s · `, "good");
-  const stay = document.createElement("a");
-  stay.textContent = "stay in setup";
-  stay.onclick = () => {
-    clearWifiSwitch();
-    wifiMsg("stored; leave setup when you are ready", "good");
-  };
-  el.appendChild(stay);
-  clearWifiSwitch();
-  wifiSwitchTimer = setTimeout(switchToNetwork, 3000);
+  // In setup this page is the box's only way in, and leaving closes the access point under the phone. So it stays
+  // put until the tap that leaves: no countdown, no page that dies while it is being read.
+  const note = `joined ${ssid} (${ip}); saved. still in setup: restart it onto your wi-fi when you are ready · `;
+  const el = wifiMsg(note, "good");
+  const restart = document.createElement("a");
+  restart.textContent = "restart";
+  restart.onclick = switchToNetwork;
+  el.appendChild(restart);
 }
 
 // The phone app's pair of endpoints: try once from the box's radio, store only if it joins. The access point
@@ -912,7 +901,6 @@ $("#add-net").onclick = async () => {
 // its own under the list. It asks in the page: the captive-portal browser a phone opens this from can swallow a
 // native confirm(), leaving a dead tap.
 function renderWifiSwitch() {
-  if (wifiSwitchTimer && status && status.mode !== "setup") clearWifiSwitch();
   const on = !!status && !wifiTrying && networks.length > 0 && status.mode === "setup";
   $("#to-network").hidden = !on;
   if (!on) {
@@ -923,12 +911,7 @@ function renderWifiSwitch() {
   $("#to-network-url").href = boxUrl();
 }
 
-$("#to-network").onclick = () => {
-  const waiting = !!wifiSwitchTimer;
-  clearWifiSwitch();
-  if (waiting) wifiMsg("stored; leave setup when you are ready", "good");
-  $("#to-network-ask").hidden = false;
-};
+$("#to-network").onclick = () => ($("#to-network-ask").hidden = false);
 $("#to-network-cancel").onclick = () => ($("#to-network-ask").hidden = true);
 $("#to-network-go").onclick = switchToNetwork;
 
