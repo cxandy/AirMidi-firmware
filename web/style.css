@@ -137,16 +137,15 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
 .portal-url { display: flex; align-items: center; gap: calc(30 * var(--u)); margin: calc(20 * var(--u)) 0; }
 .portal-url .value { color: var(--heather-d); }
 .portal .note a, #wifi-addr a { color: var(--heather-d); }  /* an address is a link */
-#setup-link { color: var(--ac); }  /* the actions the page asks about or opens */
-
-/* A question the page asks is answered by two blocks, not by two underlined words: a tap that restarts the box has to
-   read as a control. Flat as everything else here - colour and space, no border, no corner, no shadow. The line loses
-   .note's 70% opacity, which would drain the colour out of the blocks; the text it carries keeps that tone instead. */
-#ask, #to-network-ask, #usb-ask { opacity: 1; color: rgba(165, 176, 182, .7); }
-#ask a, #to-network-ask a, #usb-ask a { display: inline-block; line-height: 1;
-  padding: calc(16 * var(--u)) calc(30 * var(--u)); background: rgba(165, 176, 182, .16); color: var(--n); }
-#ask-go, #to-network-go, #usb-ask-go { background: var(--ac); color: var(--bg); margin-right: calc(24 * var(--u)); }
-#ask a:active, #to-network-ask a:active, #usb-ask a:active { opacity: .7; }
+/* Whatever the page offers to tap carries a line under it, as the tabs and the pickers do: a question is answered by
+   two underlined words, the one that acts in the accent, cancel in the text colour. Colour and the line are set by the
+   id rules alone - an id with a type (`#ask a`) outranks a bare id (`#ask-cancel`) and would colour both the same. */
+#ask a, #to-network-ask a, #usb-ask a, #setup-link { padding-bottom: calc(10 * var(--u));
+  border-bottom: calc(3 * var(--u)) solid currentColor; }
+#ask-go, #to-network-go, #usb-ask-go, #setup-link { color: var(--ac); }
+#ask-go, #to-network-go, #usb-ask-go { margin-right: calc(24 * var(--u)); }
+#ask-cancel, #to-network-cancel, #usb-ask-cancel { color: var(--n); }
+#ask a:active, #to-network-ask a:active, #usb-ask a:active, #setup-link:active { opacity: .6; }
 
 /* the wifi page: one scan action above the list of what it finds */
 #wifi-scan, #to-network { width: auto; gap: calc(30 * var(--u)); margin-bottom: calc(40 * var(--u)); }
@@ -204,9 +203,9 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
   #found a, #ble-found a { display: flex; align-items: center; flex: 1; min-height: 44px; }
 
   .note { min-height: 20px; }
-  #wifi-msg a, #setup-link { padding: 10px 4px; }
-  #ask a, #to-network-ask a, #usb-ask a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; }
-  #ask-go, #to-network-go, #usb-ask-go { margin-right: 10px; }
+  #wifi-msg a { padding: 10px 4px; }
+  #ask a, #to-network-ask a, #usb-ask a, #setup-link { padding: 14px 0 11px; border-bottom-width: 2px; }
+  #ask-go, #to-network-go, #usb-ask-go { margin-right: 14px; }
 
   .facts { gap: 8px 20px; margin-bottom: 28px; }
   .facts dt, .facts dd { font-size: 14px; }
