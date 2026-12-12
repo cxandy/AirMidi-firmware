@@ -676,14 +676,28 @@ async function switchUsbRole(role) {
   $("#settings-msg").textContent = "the box did not answer yet: reload this page in a moment";
 }
 
+// The confirm has to be on this page: #ask belongs to the status page, where the radio switches are, so asking through it
+// from here unhid a line the reader cannot see and the tap looked dead.
+function askUsb(role) {
+  $("#usb-ask-text").textContent = role === "host"
+      ? "usb host restarts the box: it stops being a midi device on the computer, and this page goes too."
+      : "usb device restarts the box: the keyboard on the usb-c port stops for about 3 s, and this page goes too.";
+  $("#usb-ask").dataset.role = role;
+  $("#usb-ask").hidden = false;
+}
+
+$("#usb-ask-cancel").onclick = () => ($("#usb-ask").hidden = true);
+$("#usb-ask-go").onclick = () => {
+  const role = $("#usb-ask").dataset.role;
+  $("#usb-ask").hidden = true;
+  switchUsbRole(role);
+};
+
 document.querySelectorAll("#usb-role a").forEach((a) => (a.onclick = () => {
   const want = a.dataset.v;
   const h = status && status.usb_host;
   if (!h || want === (h.running ? "host" : "device")) return;  // already there
-  askLink(want === "host"
-      ? "usb host restarts the box: it stops being a midi device on the computer, and this page goes too."
-      : "usb device restarts the box: the keyboard on the usb-c port stops for about 3 s, and this page goes too.",
-    () => switchUsbRole(want));
+  askUsb(want);
 }));
 
 // BLE MIDI devices around (the box scans 5 s when asked); clicking one makes it the device to connect to.
