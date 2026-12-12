@@ -10,6 +10,7 @@
 #include "esp_task_wdt.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 static const char *TAG = "trs";
@@ -25,6 +26,7 @@ static uart_midi_stats_t stats;
 static uint32_t last_tx_ms;
 static volatile bool resend_status;  // the line just changed under the receiver: send the status byte again
 static trs_type_t out_type;          // what OUT drives now: A or B
+static SemaphoreHandle_t tx_lock;    // the bus task writes, the web task may move the TX pin under it
 
 static void rx_task(void *arg) {
     esp_task_wdt_add(NULL);
@@ -49,8 +51,8 @@ static void rx_task(void *arg) {
     }
 }
 
-// Called from the bus task.
-static void trs_write(void *ctx, const ump_t *u) {
+// Called from the bus task, with tx_lock held.
+static void trs_write_locked(void *ctx, const ump_t *u) {
     uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
     // After a quiet second, send the status byte again: a device plugged in meanwhile has no running status.
     if (now - last_tx_ms > RUNNING_STATUS_IDLE_MS || resend_status) {
@@ -70,6 +72,15 @@ static void trs_write(void *ctx, const ump_t *u) {
     uart_write_bytes(MIDI_UART, bytes, n);
     stats.tx_bytes += n;
     last_tx_ms = now;
+}
+
+// The lock lets the A/B switch wait for the message in flight and hold the next one back: no byte may start before the
+// TX pin has moved, or it would leave the old pin at its start and the new one at its end.
+static void trs_write(void *ctx, const ump_t *u) {
+    if (!tx_lock) return;  // before uart_midi_start there is no UART to write to
+    xSemaphoreTake(tx_lock, portMAX_DELAY);
+    trs_write_locked(ctx, u);
+    xSemaphoreGive(tx_lock);
 }
 
 static size_t trs_room(void *ctx) {
@@ -93,10 +104,15 @@ static trs_type_t trs_resolved(trs_type_t type) {
 void uart_midi_set_out_type(trs_type_t type) {
     type = trs_resolved(type);
     if (type == out_type) return;
+    if (!tx_lock) return;  // the UART is not running yet; uart_midi_start() takes the type it is given
     gpio_num_t old = trs_data_pin(out_type);
     gpio_num_t next = trs_data_pin(type);
     // AMYboard's switch: the UART keeps its number, driver and buffers; only the pin its TX leaves on changes.
-    uart_wait_tx_done(MIDI_UART, pdMS_TO_TICKS(20));
+    // The lock keeps the bus task from adding bytes while the wire drains: no byte may start after the TX pin has
+    // moved, or it would leave the old pin at its start and the new one at its end. 3 s covers the whole TX buffer
+    // (8192 bytes at 31250 baud is 2.6 s) and stays under the 5 s task watchdog; this is a deliberate, rare change.
+    xSemaphoreTake(tx_lock, portMAX_DELAY);
+    uart_wait_tx_done(MIDI_UART, pdMS_TO_TICKS(3000));
     ESP_ERROR_CHECK(uart_set_pin(MIDI_UART, next, board()->midi_rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
     // The line just left must leave the GPIO matrix and become the source: reset to a plain output held high, or it
     // keeps mirroring TX and both lines swing together, so no current ever flows round the receiver's loop.
@@ -105,11 +121,13 @@ void uart_midi_set_out_type(trs_type_t type) {
     gpio_set_direction(old, GPIO_MODE_OUTPUT);
     resend_status = true;  // the receiver on the new line has not heard the running status
     out_type = type;
+    xSemaphoreGive(tx_lock);
     ESP_LOGI(TAG, "OUT: Type %s: TX GPIO%d, GPIO%d held high", trs_type_name(type), next, old);
 }
 
 void uart_midi_start(trs_type_t type) {
     const board_t *b = board();
+    tx_lock = xSemaphoreCreateMutex();
     out_type = trs_resolved(type);
     uart_config_t uc = {.baud_rate = 31250,
                         .data_bits = UART_DATA_8_BITS,
