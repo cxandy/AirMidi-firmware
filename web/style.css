@@ -154,6 +154,11 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
 #wifi-msg.good { color: var(--fir-d); opacity: 1; }
 #wifi-msg.bad { color: var(--salmon-d); opacity: 1; }
 #wifi-msg a { color: var(--ac); }
+/* The other taps sit inside rows - a name in a list, a glyph beside the word, an address beside the copy icon - so the
+   line runs under the word itself instead of under the row, and says "this one" the same way the answers above do. */
+#found a, #ble-found a, #wifi-addr-local, #to-network-url, #wifi-msg a, #wifi-scan span, #to-network span {
+  text-decoration: underline; text-decoration-thickness: calc(3 * var(--u));
+  text-underline-offset: calc(7 * var(--u)); }
 #w-ssid.busy, #w-pass.busy, #add-net.busy, #wifi-scan.busy, #found.busy, #to-network.busy {
   pointer-events: none; opacity: .3;
 }
@@ -201,6 +206,8 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
   .list li { height: 52px; font-size: 18px; gap: 12px; justify-content: space-between; }
   .list li > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #found a, #ble-found a { display: flex; align-items: center; flex: 1; min-height: 44px; }
+  #found a, #ble-found a, #wifi-addr-local, #to-network-url, #wifi-msg a, #wifi-scan span, #to-network span {
+    text-decoration-thickness: 2px; text-underline-offset: 4px; }
 
   .note { min-height: 20px; }
   #wifi-msg a { padding: 10px 4px; }
