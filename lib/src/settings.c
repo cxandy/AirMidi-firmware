@@ -13,7 +13,7 @@ void settings_defaults(settings_t *s, const uint8_t mac[6]) {
     s->sysex_timeout_ms = 500;
     strcpy(s->espnow_group, "airmidi");
     s->trs_out = TRS_TYPE_A;  // what every board here is wired for, and s3direct's until the setting is changed
-    s->wifi_tx_qdbm = 0;      // 0 = board default
+    s->wifi_tx_qdbm = 60;     // mid: 15 dBm
 }
 
 const char *settings_check(const settings_t *s) {

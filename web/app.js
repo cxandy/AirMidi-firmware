@@ -632,8 +632,8 @@ function renderSettings() {
   wide($("#w-group"), "group", esc(settings.espnow_group), 0);
   const d = settings.ble_device;
   wide($("#w-bledev"), "ble device", d === "*" ? "any" : d ? esc(d) : "none", 0);
-  const tx = settings.wifi_tx_qdbm || 0;
-  const txDbm = tx ? tx / 4 : 15;
+  const tx = settings.wifi_tx_qdbm || 60;
+  const txDbm = tx / 4;
   const txLevel = txDbm <= 10 ? "low" : txDbm >= 18 ? "high" : "mid";
   document.querySelectorAll("#wifi-tx a").forEach((a) => a.classList.toggle("on", a.dataset.v === txLevel));
   const switchable = !!(status && status.trs && status.trs.out_switchable);
