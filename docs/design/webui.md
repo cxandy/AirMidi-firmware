@@ -45,7 +45,8 @@ the list is the single tap that leaves, and the one that asks. It asks in the pa
 captive-portal browser a phone reaches this from can swallow native dialogs, leaving a tap that does nothing. The
 switch leaves setup and closes the access point under the page, so the question says where to come back to, and how to
 put the box back in setup if the network cannot be joined. Once the tap is made the page repeats that address, while
-the connection is still up.
+the connection is still up. Tapping the row a second time puts the question away, so the bar carries only the word
+that acts.
 
 With the network switch on the box is busy joining and `try` answers 409, so `+` only stores the network there; the
 box tries it the next time it looks for one.
@@ -60,8 +61,10 @@ next tile, blurs it first, so discarding the edit there would try the network wi
 The status page's three switches (Bluetooth, network, ESP-NOW) and its Setup action ask the same way, in the page:
 a swallowed native dialog would be a tap that does nothing on the very phone whose browser this page opened in, and
 each change takes this page's connection down (Bluetooth or ESP-NOW restarts the box, network off switches the radio
-off, entering or leaving Setup closes or moves the access point), so the tap only opens the question and confirms it.
-The page saves one key at a time through `POST /api/settings`, which also keeps the radio semantics in one place.
+off, entering or leaving Setup closes or moves the access point), so the tap only opens the question and confirms it,
+and the bar holds one word: the one that acts. Tapping the switch that asked puts the question away again — the same
+tap, in the place the thumb already is — so there is no second word to read. The page saves one key at a time through
+`POST /api/settings`, which also keeps the radio semantics in one place.
 
 ## Phones
 

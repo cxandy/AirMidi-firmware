@@ -162,23 +162,22 @@ function fmtUptime(ms) {
 
 // The three radios, independent: the page shows what the box reports and saves one key at a time. A switch that
 // restarts the box or takes this page's connection down asks here first: a native confirm() is swallowed by the
-// captive-portal browser some phones open this page in, so it was a tap that did nothing.
+// captive-portal browser some phones open this page in, so it was a tap that did nothing. The question carries only
+// the word that acts: tapping the switch that asked puts it away again, and that switch is already under the thumb.
 let pendingLink = null;
+let askWho = null;
 
-function askLink(text, run) {
-  pendingLink = run;
-  $("#ask-text").textContent = text;
-  $("#ask").hidden = false;
+function askLink(who, text, run) {
+  const back = askWho === who && !$("#ask").hidden;
+  pendingLink = back ? null : run;
+  askWho = back ? null : who;
+  $("#ask").hidden = back;
+  if (!back) $("#ask-text").textContent = text;
 }
-
-$("#ask-cancel").onclick = () => {
-  pendingLink = null;
-  $("#ask").hidden = true;
-};
 
 $("#ask-go").onclick = async () => {
   const run = pendingLink;
-  pendingLink = null;
+  pendingLink = askWho = null;
   $("#ask").hidden = true;
   await run();
 };
@@ -212,8 +211,8 @@ $("#t-ble").onclick = () => {
   if (!status) return;
   const on = !status.links.ble;
   if (status.mode === "setup") return saveLinks({ ble: on });  // forced on here: stored for when setup ends
-  askLink(on ? "bluetooth on restarts the box: midi stops for about 3 s, and this page goes too."
-             : "bluetooth off restarts the box: midi over bluetooth stops for about 3 s, and this page goes too.",
+  askLink("ble", on ? "bluetooth on restarts the box: midi stops for about 3 s, and this page goes too."
+                    : "bluetooth off restarts the box: midi over bluetooth stops for about 3 s, and this page goes too.",
     () => saveLinks({ ble: on }));
 };
 
@@ -221,7 +220,7 @@ $("#t-network").onclick = () => {
   if (!status) return;
   const on = !status.links.network;
   if (!on && status.wifi.state === "connected")
-    return askLink(status.links.ble
+    return askLink("network", status.links.ble
         ? "network off takes this page down: the box goes on playing over bluetooth and the wires."
         : "network off takes this page down, and bluetooth is off too: the box goes on over the wires only. bring it back from the panel or setup.",
       () => saveLinks({ network: false }));
@@ -231,20 +230,20 @@ $("#t-network").onclick = () => {
 $("#t-espnow").onclick = () => {
   if (!status) return;
   const on = !status.links.espnow;
-  askLink(on ? "esp-now on restarts the box: midi stops for about 3 s, and this page goes too."
-             : "esp-now off restarts the box: midi stops for about 3 s, and this page goes too.",
+  askLink("espnow", on ? "esp-now on restarts the box: midi stops for about 3 s, and this page goes too."
+                       : "esp-now off restarts the box: midi stops for about 3 s, and this page goes too.",
     () => saveLinks({ espnow: on }));
 };
 
 $("#setup-link").onclick = () => {
   if (!status) return;
   if (status.mode === "setup") {
-    askLink(status.links.network
+    askLink("setup", status.links.network
       ? "setup closes and the box joins your saved wi-fi: this page goes down and answers at its new address."
       : "setup closes and the box leaves wi-fi off: this page goes down; hold the button 8 s or tap STP to come back.",
       () => saveLinks({ setup: false }));
   } else {
-    askLink("setup leaves your wi-fi and opens the box's own access point: join it from the phone and this page answers at 192.168.4.1.",
+    askLink("setup", "setup leaves your wi-fi and opens the box's own access point: join it from the phone and this page answers at 192.168.4.1.",
       () => saveLinks({ setup: true }));
   }
 };
@@ -677,16 +676,21 @@ async function switchUsbRole(role) {
 }
 
 // The confirm has to be on this page: #ask belongs to the status page, where the radio switches are, so asking through it
-// from here unhid a line the reader cannot see and the tap looked dead.
+// from here unhid a line the reader cannot see and the tap looked dead. Tapping the role that asked puts the question
+// away again, as the switches do.
 function askUsb(role) {
+  const ask = $("#usb-ask");
+  if (!ask.hidden && ask.dataset.role === role) {
+    ask.hidden = true;
+    return;
+  }
   $("#usb-ask-text").textContent = role === "host"
       ? "usb host restarts the box: it stops being a midi device on the computer, and this page goes too."
       : "usb device restarts the box: the keyboard on the usb-c port stops for about 3 s, and this page goes too.";
-  $("#usb-ask").dataset.role = role;
-  $("#usb-ask").hidden = false;
+  ask.dataset.role = role;
+  ask.hidden = false;
 }
 
-$("#usb-ask-cancel").onclick = () => ($("#usb-ask").hidden = true);
 $("#usb-ask-go").onclick = () => {
   const role = $("#usb-ask").dataset.role;
   $("#usb-ask").hidden = true;
@@ -896,7 +900,8 @@ $("#add-net").onclick = async () => {
 
 // In setup the access point is the only way to this page and the box is not on a network yet, so leaving is a row of
 // its own under the list. It asks in the page: the captive-portal browser a phone opens this from can swallow a
-// native confirm(), leaving a dead tap.
+// native confirm(), leaving a dead tap. A second tap on the row puts the question away, so it carries only the word
+// that acts.
 function renderWifiSwitch() {
   const on = !!status && !wifiTrying && networks.length > 0 && status.mode === "setup";
   $("#to-network").hidden = !on;
@@ -908,8 +913,7 @@ function renderWifiSwitch() {
   $("#to-network-url").href = boxUrl();
 }
 
-$("#to-network").onclick = () => ($("#to-network-ask").hidden = false);
-$("#to-network-cancel").onclick = () => ($("#to-network-ask").hidden = true);
+$("#to-network").onclick = () => ($("#to-network-ask").hidden = !$("#to-network-ask").hidden);
 $("#to-network-go").onclick = switchToNetwork;
 
 // What is around the box: POST starts the scan, GET reports it done and carries the list (strongest first).

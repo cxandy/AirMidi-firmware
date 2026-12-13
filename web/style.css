@@ -138,18 +138,15 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
 .portal-url .value { color: var(--heather-d); }
 .portal .note a, #wifi-addr a { color: var(--heather-d); }  /* an address is a link */
 /* Whatever the page offers to tap carries a line under it, as the tabs and the pickers do: a question is answered by
-   two underlined words, the one that acts in the accent, cancel in the text colour, and a word inside a row gets the
-   same line. Padding, not `text-underline-offset`, holds the line off the word, so the gap is the same whatever its
-   size. `inline-block` is what keeps that space: an inline box's padding and border do not grow the line box, so the
-   line would be drawn over the text of the next line. The answers are named one by one: a selector with a tag
-   (`#to-network-ask a`) would also catch the address in that sentence, and outrank the bare ids. */
-#ask-go, #ask-cancel, #to-network-go, #to-network-cancel, #usb-ask-go, #usb-ask-cancel,
-#setup-link, #wifi-addr-local, #wifi-scan span, #to-network span {
+   one underlined word in the accent, and a word inside a row gets the same line. Padding, not `text-underline-offset`,
+   holds the line off the word, so the gap is the same whatever its size. `inline-block` is what keeps that space: an
+   inline box's padding and border do not grow the line box, so the line would be drawn over the text of the next
+   line. The answers are named one by one: a selector with a tag (`#to-network-ask a`) would also catch the address in
+   that sentence, and outrank the bare ids. */
+#ask-go, #to-network-go, #usb-ask-go, #setup-link, #wifi-addr-local, #wifi-scan span, #to-network span {
   display: inline-block; padding-bottom: calc(10 * var(--u));
   border-bottom: calc(3 * var(--u)) solid currentColor; }
 #ask-go, #to-network-go, #usb-ask-go, #setup-link { color: var(--ac); }
-#ask-go, #to-network-go, #usb-ask-go { margin-right: calc(24 * var(--u)); }
-#ask-cancel, #to-network-cancel, #usb-ask-cancel { color: var(--n); }
 #ask a:active, #to-network-ask a:active, #usb-ask a:active, #setup-link:active,
 #wifi-scan:active, #to-network:active { opacity: .6; }
 /* The one tap that sits in the middle of a sentence keeps the line tight to the word instead: padding there would
@@ -220,12 +217,10 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
   #found a, #ble-found a { display: flex; align-items: center; flex: 1; min-height: 44px; }
 
   .note { min-height: 20px; }
-  #ask-go, #ask-cancel, #to-network-go, #to-network-cancel, #usb-ask-go, #usb-ask-cancel, #setup-link {
-    padding: 14px 0 11px; border-bottom-width: 2px; }
+  #ask-go, #to-network-go, #usb-ask-go, #setup-link { padding: 14px 0 11px; border-bottom-width: 2px; }
   #wifi-addr-local, #wifi-scan span, #to-network span {
     padding-bottom: 11px; border-bottom-width: 2px; }
   #to-network-url { text-decoration-thickness: 2px; text-underline-offset: 4px; }
-  #ask-go, #to-network-go, #usb-ask-go { margin-right: 14px; }
 
   .facts { gap: 8px 20px; margin-bottom: 28px; }
   .facts dt, .facts dd { font-size: 14px; }
