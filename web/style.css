@@ -138,20 +138,24 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
 .portal-url .value { color: var(--heather-d); }
 .portal .note a, #wifi-addr a { color: var(--heather-d); }  /* an address is a link */
 /* Whatever the page offers to tap carries a line under it, as the tabs and the pickers do: a question is answered by
-   two underlined words, the one that acts in the accent, cancel in the text colour, and a word inside a row or a
-   message gets the same line. Padding, not `text-underline-offset`, holds the line off the word, so the gap is the
-   same whatever its size. `inline-block` is what keeps that space: an inline box's padding and border do not grow the
-   line box, so the line would be drawn over the text of the next line. The answers are named one by one: a selector
-   with a tag (`#to-network-ask a`) would also catch the address in that sentence, and outrank the bare ids. */
+   two underlined words, the one that acts in the accent, cancel in the text colour, and a word inside a row gets the
+   same line. Padding, not `text-underline-offset`, holds the line off the word, so the gap is the same whatever its
+   size. `inline-block` is what keeps that space: an inline box's padding and border do not grow the line box, so the
+   line would be drawn over the text of the next line. The answers are named one by one: a selector with a tag
+   (`#to-network-ask a`) would also catch the address in that sentence, and outrank the bare ids. */
 #ask-go, #ask-cancel, #to-network-go, #to-network-cancel, #usb-ask-go, #usb-ask-cancel,
-#setup-link, #wifi-addr-local, #to-network-url, #wifi-msg a, #wifi-scan span, #to-network span {
+#setup-link, #wifi-addr-local, #wifi-scan span, #to-network span {
   display: inline-block; padding-bottom: calc(10 * var(--u));
   border-bottom: calc(3 * var(--u)) solid currentColor; }
 #ask-go, #to-network-go, #usb-ask-go, #setup-link { color: var(--ac); }
 #ask-go, #to-network-go, #usb-ask-go { margin-right: calc(24 * var(--u)); }
 #ask-cancel, #to-network-cancel, #usb-ask-cancel { color: var(--n); }
 #ask a:active, #to-network-ask a:active, #usb-ask a:active, #setup-link:active,
-#wifi-msg a:active, #wifi-scan:active, #to-network:active { opacity: .6; }
+#wifi-scan:active, #to-network:active { opacity: .6; }
+/* The one tap that sits in the middle of a sentence keeps the line tight to the word instead: padding there would
+   push the line under it into the line of text below, since a link cannot be spaced off the sentence around it. */
+#to-network-url { text-decoration: underline; text-decoration-thickness: calc(3 * var(--u));
+  text-underline-offset: calc(7 * var(--u)); }
 
 /* the wifi page: one scan action above the list of what it finds */
 #wifi-scan, #to-network { width: auto; height: calc(76 * var(--u)); gap: calc(30 * var(--u));
@@ -218,8 +222,9 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
   .note { min-height: 20px; }
   #ask-go, #ask-cancel, #to-network-go, #to-network-cancel, #usb-ask-go, #usb-ask-cancel, #setup-link {
     padding: 14px 0 11px; border-bottom-width: 2px; }
-  #wifi-addr-local, #to-network-url, #wifi-msg a, #wifi-scan span, #to-network span {
+  #wifi-addr-local, #wifi-scan span, #to-network span {
     padding-bottom: 11px; border-bottom-width: 2px; }
+  #to-network-url { text-decoration-thickness: 2px; text-underline-offset: 4px; }
   #ask-go, #to-network-go, #usb-ask-go { margin-right: 14px; }
 
   .facts { gap: 8px 20px; margin-bottom: 28px; }
