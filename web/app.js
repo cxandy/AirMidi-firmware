@@ -632,6 +632,10 @@ function renderSettings() {
   wide($("#w-group"), "group", esc(settings.espnow_group), 0);
   const d = settings.ble_device;
   wide($("#w-bledev"), "ble device", d === "*" ? "any" : d ? esc(d) : "none", 0);
+  const tx = settings.wifi_tx_qdbm || 0;
+  const txDbm = tx ? tx / 4 : 15;
+  const txLevel = txDbm <= 10 ? "low" : txDbm >= 18 ? "high" : "mid";
+  document.querySelectorAll("#wifi-tx a").forEach((a) => a.classList.toggle("on", a.dataset.v === txLevel));
   const switchable = !!(status && status.trs && status.trs.out_switchable);
   $("#trs-row").hidden = $("#trs-note").hidden = !switchable;
   if (switchable)
@@ -748,6 +752,12 @@ async function saveSetting(key, value) {
 editable($("#w-name"), "name", () => settings.name, (v) => saveSetting("name", v));
 editable($("#w-sysex"), "sysex wait", () => String(settings.sysex_timeout_ms),
   (v) => saveSetting("sysex_timeout_ms", parseInt(v, 10)), false, "numeric");
+$("#wifi-tx").onclick = (e) => {
+  const a = e.target.closest("a[data-v]");
+  if (!a || !settings) return;
+  const dbm = a.dataset.v === "low" ? 8 : a.dataset.v === "high" ? 20 : 15;
+  saveSetting("wifi_tx_dbm", dbm).catch(() => {});
+};
 
 // ---- wifi page ---------------------------------------------------------------------------------------------------
 

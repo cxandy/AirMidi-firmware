@@ -32,6 +32,11 @@ esp_err_t net_remove_network(const char *ssid);
 // Keep the Wi-Fi radio on with the network switch off too, without joining anything (ESP-NOW). Call before net_start().
 void net_keep_radio_on(bool on);
 
+// Wi-Fi max TX power (0.25 dBm units). 0 = board default. Applied live when Wi-Fi is running.
+void net_set_tx_power_qdbm(int8_t qdbm);
+int8_t net_tx_power_qdbm(void);
+int8_t net_tx_power_effective_qdbm(void);
+
 // Setup from a phone (api: /api/wifi/scan, /api/wifi/try). Both work with the network switch off: the radio comes on
 // for the scan or the attempt and goes off again, so a phone on BLE never needs Setup. With the network switch on
 // the box is busy joining: both answer ESP_ERR_INVALID_STATE.

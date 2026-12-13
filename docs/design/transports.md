@@ -171,6 +171,36 @@ TinyUSB takes the S3's only USB PHY from the built-in USB-Serial-JTAG, and that 
 `usb_test.py` (BLE on the other side, so a bare dev kit is enough): 162/162 messages each way, in order, a
 300-byte SysEx included; 7.8 / 8.7 ms median (BLE's interval is most of it).
 
+## USB host (s3direct only: `usb_midi_host`, PORT_USB_HOST)
+
+s3direct's USB-C port can take a keyboard or a piano instead of a computer: ESP-IDF's `usb_host` stack with the MIDI
+1.0 class driver enumerates a class-compliant device, and the box reads and writes it as one more port. The board was
+built for it — VBUS is switched on the board, so nothing in the firmware decides whether a device gets power, and
+there is no CC or ID pin to read: the port is never asked whether it is a host, so a device that wants a host must
+arrive on an OTG cable.
+
+The one PHY carries either role, so the role is settled at boot. The host stack starts; if no MIDI device enumerates
+within a second it is uninstalled and the PHY handed to TinyUSB, which is why a bare s3direct is still a USB MIDI
+device on a computer. A device plugged in after that is missed until the next restart. A role picked on the settings
+page is the way around it: it is written to RTC memory, which survives the restart that follows and nothing else, and
+a picked host role then does not probe at all — it waits, so a piano that is ready later than a second is still found
+and booting is not held up either.
+
+Hot-plug works while running: `DEV_GONE` frees the transfers, releases the interface and takes PORT_USB_HOST off the
+bus; the next device enumerates and is claimed the same way.
+
+Only the first MIDI streaming interface is claimed, and the cable number in the event packets is dropped. A device
+with two MIDI ports (a piano whose second port carries its own panel) shows one of them here. Every interface is a
+v0.4 item, and it is all-or-nothing for a reason: one `midi1_in` parser serves the whole device, so running status
+from one cable would be applied to another's packets — `3E 40` on cable 1 would come out as a wrong note rather than
+as nothing. Claiming every interface needs a parser and a port per interface, with the cable number kept in each
+event packet; PORT_USB_HOST then stays cable 0, so settings and the web UI keep meaning what they mean.
+
+One endpoint direction is enough: a sound module with only an OUT endpoint, or a keyboard with only IN, is claimed
+rather than rejected. That path is untested, with no such device at hand.
+
+On the board: enumeration, MIDI both ways, and replugging while running.
+
 ## The ESP-NOW cable (`espnow_midi`, PORT_ESPNOW, `lib/espnow_link`)
 
 Two or more boxes in the same group pass MIDI to each other straight from radio to radio, with no access point: a

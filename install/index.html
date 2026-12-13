@@ -155,28 +155,12 @@
         first one.
       </p>
 
-      <fieldset>
-        <legend>Which board?</legend>
+            <fieldset>
+        <legend>Board</legend>
         <div class="boards">
           <label class="board">
             <input type="radio" name="board" value="s3direct" checked />
-            <span><b>s3direct</b><small>bare ESP32-S3, TRS on GPIO14/15</small></span>
-          </label>
-          <label class="board">
-            <input type="radio" name="board" value="s3b" />
-            <span><b>s3b</b><small>receiver rev B: the four-button panel</small></span>
-          </label>
-          <label class="board">
-            <input type="radio" name="board" value="s3" />
-            <span><b>s3</b><small>receiver rev A: XIAO ESP32-S3</small></span>
-          </label>
-          <label class="board">
-            <input type="radio" name="board" value="s3kit" />
-            <span><b>s3kit</b><small>ESP32-S3-DevKitC-1 on its own</small></span>
-          </label>
-          <label class="board">
-            <input type="radio" name="board" value="c6" />
-            <span><b>c6</b><small>receiver: XIAO ESP32-C6</small></span>
+            <span><b>s3direct</b><small>Bare ESP32-S3 (WROOM-1-N16R8), TRS on GPIO14/15, DC 9–12 V</small></span>
           </label>
         </div>
       </fieldset>
@@ -187,29 +171,8 @@
           <span slot="unsupported">This browser cannot flash a board. Use Chrome, Edge or Firefox on a desktop.</span>
           <span slot="not-allowed">Open this page over HTTPS.</span>
         </esp-web-install-button>
-        <esp-web-install-button id="i-s3b" manifest="firmware/manifest-s3b.json" hidden>
-          <button slot="activate" class="primary">Install s3b</button>
-          <span slot="unsupported">This browser cannot flash a board. Use Chrome, Edge or Firefox on a desktop.</span>
-          <span slot="not-allowed">Open this page over HTTPS.</span>
-        </esp-web-install-button>
-        <esp-web-install-button id="i-s3" manifest="firmware/manifest-s3.json" hidden>
-          <button slot="activate" class="primary">Install s3</button>
-          <span slot="unsupported">This browser cannot flash a board. Use Chrome, Edge or Firefox on a desktop.</span>
-          <span slot="not-allowed">Open this page over HTTPS.</span>
-        </esp-web-install-button>
-        <esp-web-install-button id="i-s3kit" manifest="firmware/manifest-s3kit.json" hidden>
-          <button slot="activate" class="primary">Install s3kit</button>
-          <span slot="unsupported">This browser cannot flash a board. Use Chrome, Edge or Firefox on a desktop.</span>
-          <span slot="not-allowed">Open this page over HTTPS.</span>
-        </esp-web-install-button>
-        <esp-web-install-button id="i-c6" manifest="firmware/manifest-c6.json" hidden>
-          <button slot="activate" class="primary">Install c6</button>
-          <span slot="unsupported">This browser cannot flash a board. Use Chrome, Edge or Firefox on a desktop.</span>
-          <span slot="not-allowed">Open this page over HTTPS.</span>
-        </esp-web-install-button>
       </div>
-
-      <ul class="notes">
+<ul class="notes">
         <li>Flashing writes the whole flash: saved settings, Wi-Fi and BLE pairings are erased.</li>
         <li>If the browser cannot find the board, hold BOOT while plugging in the USB cable, then let go.</li>
         <li>The image is signed with the release key, so updates over the network keep working afterwards.</li>

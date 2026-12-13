@@ -320,6 +320,8 @@ static cJSON *settings_json(const settings_t *s) {
     cJSON_AddStringToObject(r, "ble_device", s->ble_device);
     cJSON_AddStringToObject(r, "espnow_group", s->espnow_group);
     cJSON_AddStringToObject(r, "trs_out", trs_type_name(s->trs_out));
+    cJSON_AddNumberToObject(r, "wifi_tx_qdbm", s->wifi_tx_qdbm);
+    cJSON_AddNumberToObject(r, "wifi_tx_dbm", s->wifi_tx_qdbm ? s->wifi_tx_qdbm / 4.0 : 0);
     return r;
 }
 
@@ -374,6 +376,13 @@ static api_reply_t post_settings(const req_t *q) {
     }
     const cJSON *trs_out = cJSON_GetObjectItem(in, "trs_out");
     if (cJSON_IsString(trs_out)) s.trs_out = trs_type_from_name(trs_out->valuestring);  // COUNT fails the check
+    const cJSON *wifi_tx = cJSON_GetObjectItem(in, "wifi_tx_qdbm");
+    if (cJSON_IsNumber(wifi_tx)) s.wifi_tx_qdbm = (int8_t)wifi_tx->valueint;
+    const cJSON *wifi_tx_dbm = cJSON_GetObjectItem(in, "wifi_tx_dbm");
+    if (cJSON_IsNumber(wifi_tx_dbm)) {
+        double dbm = wifi_tx_dbm->valuedouble;
+        s.wifi_tx_qdbm = (dbm <= 0) ? 0 : (int8_t)(dbm * 4.0 + 0.5);
+    }
     cJSON_Delete(in);
     const char *why = settings_check(&s);
     if (why) return error(400, why);
@@ -381,8 +390,9 @@ static api_reply_t post_settings(const req_t *q) {
     if (s.trs_out == TRS_TYPE_B && board()->midi_tx_alt == GPIO_NUM_NC)
         return error(400, "this board's MIDI OUT is fixed Type A");
     if (nvs_settings_set(&s) != ESP_OK) return error(500, "could not store");
-    if (strcmp(s.ble_device, old.ble_device)) ble_midi_set_device(s.ble_device);  // applies without a restart
-    if (s.trs_out != old.trs_out) uart_midi_set_out_type(s.trs_out);              // so does this
+    if (strcmp(s.ble_device, old.ble_device)) ble_midi_set_device(s.ble_device);    // applies without a restart
+    if (s.trs_out != old.trs_out) uart_midi_set_out_type(s.trs_out);                // so does this
+    if (s.wifi_tx_qdbm != old.wifi_tx_qdbm) net_set_tx_power_qdbm(s.wifi_tx_qdbm);  // live
     bool restart = hooks.needs_restart(&old, &s);
     cJSON *r = cJSON_CreateObject();
     cJSON_AddItemToObject(r, "settings", settings_json(&s));

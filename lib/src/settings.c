@@ -13,6 +13,7 @@ void settings_defaults(settings_t *s, const uint8_t mac[6]) {
     s->sysex_timeout_ms = 500;
     strcpy(s->espnow_group, "airmidi");
     s->trs_out = TRS_TYPE_A;  // what every board here is wired for, and s3direct's until the setting is changed
+    s->wifi_tx_qdbm = 0;      // 0 = board default
 }
 
 const char *settings_check(const settings_t *s) {
@@ -40,6 +41,9 @@ const char *settings_check(const settings_t *s) {
     if (s->sysex_timeout_ms < SETTINGS_SYSEX_TIMEOUT_MIN || s->sysex_timeout_ms > SETTINGS_SYSEX_TIMEOUT_MAX)
         return "SysEx timeout out of range";
     if ((unsigned)s->trs_out >= TRS_TYPE_COUNT) return "TRS type is auto, A or B";
+    if (s->wifi_tx_qdbm != 0 &&
+        (s->wifi_tx_qdbm < SETTINGS_WIFI_TX_QDBM_MIN || s->wifi_tx_qdbm > SETTINGS_WIFI_TX_QDBM_MAX))
+        return "Wi-Fi TX power out of range";
     return NULL;
 }
 

@@ -486,6 +486,7 @@ void app_main(void) {
     if (ble_running) ble_midi_start(s.name, s.ble_device);
     // ESP-NOW runs in Setup too: its access point is on channel 1, and net_ap_channel() holds the link there.
     net_keep_radio_on(s.espnow);  // ESP-NOW needs the radio in Play mode too
+    net_set_tx_power_qdbm(s.wifi_tx_qdbm);
     net_start(mode, s.name);
     applied_mode = mode;
     if (s.espnow) espnow_midi_start(s.name, s.espnow_group);

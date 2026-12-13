@@ -27,6 +27,8 @@ typedef enum { TRS_TYPE_AUTO, TRS_TYPE_A, TRS_TYPE_B, TRS_TYPE_COUNT } trs_type_
 #define SETTINGS_GROUP_MAX 15   // ESP-NOW group name
 #define SETTINGS_SYSEX_TIMEOUT_MIN 50
 #define SETTINGS_SYSEX_TIMEOUT_MAX 5000
+#define SETTINGS_WIFI_TX_QDBM_MIN 8   // 2 dBm, in 0.25 dBm units (esp_wifi_set_max_tx_power)
+#define SETTINGS_WIFI_TX_QDBM_MAX 84  // 21 dBm (chip clamps to supported max)
 
 typedef struct {
     char name[SETTINGS_NAME_MAX + 1];
@@ -41,7 +43,8 @@ typedef struct {
     // otherwise the name it advertises or its address.
     char ble_device[SETTINGS_DEVICE_MAX + 1];
     char espnow_group[SETTINGS_GROUP_MAX + 1];
-    trs_type_t trs_out;  // MIDI OUT's wiring: A or B (AUTO only on a board that can tell)
+    trs_type_t trs_out;     // MIDI OUT's wiring: A or B (AUTO only on a board that can tell)
+    int8_t wifi_tx_qdbm;    // Wi-Fi max TX power in 0.25 dBm units; 0 = board default
 } settings_t;
 
 // Defaults; the name ends in the last two bytes of the MAC address so two boxes in one room differ.

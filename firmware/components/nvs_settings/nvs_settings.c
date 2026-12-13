@@ -12,7 +12,7 @@
 static const char *TAG = "settings";
 
 #define NAMESPACE "airmidi"
-#define SCHEMA 6  // bump when a field is added or changes meaning; add a step to migrate()
+#define SCHEMA 7  // bump when a field is added or changes meaning; add a step to migrate()
 
 static settings_t current;
 static SemaphoreHandle_t lock;
@@ -27,6 +27,7 @@ static esp_err_t write_all(nvs_handle_t h, const settings_t *s) {
     if (!e) e = nvs_set_u8(h, "espnow", s->espnow);
     if (!e) e = nvs_set_str(h, "espnow_grp", s->espnow_group);
     if (!e) e = nvs_set_u8(h, "trs_out", (uint8_t)s->trs_out);
+    if (!e) e = nvs_set_i8(h, "wifi_tx", s->wifi_tx_qdbm);
     if (!e) e = nvs_set_u8(h, "schema", SCHEMA);
     if (!e) e = nvs_commit(h);
     return e;
@@ -51,8 +52,10 @@ static void migrate(nvs_handle_t h, uint8_t from) {
             nvs_set_u8(h, "ble", mode == AIRMIDI_MODE_NETWORK ? ble_net : 1);
             nvs_set_u8(h, "network", mode == AIRMIDI_MODE_NETWORK);
             nvs_set_u8(h, "setup", mode == AIRMIDI_MODE_SETUP);
-            break;
+            /* fall through */
         }
+        case 6:  // schema 7 added wifi_tx_qdbm; default (0 = board default) needs no key
+            /* fall through */
         default:
             break;
     }
@@ -109,6 +112,9 @@ esp_err_t nvs_settings_init(void) {
         uint8_t trs_out = s.trs_out;
         nvs_get_u8(h, "trs_out", &trs_out);
         s.trs_out = (trs_type_t)trs_out;
+        int8_t wifi_tx = s.wifi_tx_qdbm;
+        nvs_get_i8(h, "wifi_tx", &wifi_tx);
+        s.wifi_tx_qdbm = wifi_tx;
         const char *why = settings_check(&s);
         if (why) {
             ESP_LOGW(TAG, "stored settings invalid (%s), using defaults", why);

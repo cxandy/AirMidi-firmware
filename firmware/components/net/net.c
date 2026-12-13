@@ -201,9 +201,22 @@ static void stop_wifi(void) {
     ip_text[0] = 0;
 }
 
+static int8_t tx_qdbm_setting;  // 0 = board default
+
 static void limit_tx_power(void) {
-    int8_t max = board()->wifi_max_tx;
+    int8_t max = tx_qdbm_setting ? tx_qdbm_setting : board()->wifi_max_tx;
     if (max) esp_wifi_set_max_tx_power(max);  // after esp_wifi_start(), or it does not hold
+}
+
+void net_set_tx_power_qdbm(int8_t qdbm) {
+    tx_qdbm_setting = qdbm;
+    if (wifi_running) limit_tx_power();
+}
+
+int8_t net_tx_power_qdbm(void) { return tx_qdbm_setting; }
+int8_t net_tx_power_effective_qdbm(void) {
+    int8_t max = tx_qdbm_setting ? tx_qdbm_setting : board()->wifi_max_tx;
+    return max;
 }
 
 void net_set_mode(airmidi_mode_t m) {
