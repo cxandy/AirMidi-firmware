@@ -39,14 +39,13 @@ returns the reason (wrong password, not found, 5 GHz only) and stores nothing, s
 leave a bad entry in the list. The page polls `GET /api/wifi/try`; the access point follows the station's channel,
 so the phone can drop for a moment and the poll keeps asking.
 
-On success the page shows the address the box got, says the network is saved, and stays in setup: setup is the page's
-only way in, so leaving waits for a tap instead of a countdown. The message offers `switch to wi-fi when you are
-ready`, which leaves setup and turns the network switch on; tapped, it first names the address to open once the access
-point is gone, because this path skips the question the row below asks. In setup the wifi page also keeps a
-`leave setup and use wi-fi` row under the list, for a saved network that was not tried or when that message has gone.
-It asks in the page rather than with `confirm()`: the captive-portal browser a phone reaches this from can swallow
-native dialogs, leaving a tap that does nothing. The switch leaves setup and closes the access point under the page,
-so the question says where to come back to, and how to put the box back in setup if the network cannot be joined.
+On success the page shows the address the box got and says the network is saved and that it stayed in setup. The
+message offers no way out of its own: setup is the page's only way in, so the `leave setup and use wi-fi` row under
+the list is the single tap that leaves, and the one that asks. It asks in the page rather than with `confirm()`: the
+captive-portal browser a phone reaches this from can swallow native dialogs, leaving a tap that does nothing. The
+switch leaves setup and closes the access point under the page, so the question says where to come back to, and how to
+put the box back in setup if the network cannot be joined. Once the tap is made the page repeats that address, while
+the connection is still up.
 
 With the network switch on the box is busy joining and `try` answers 409, so `+` only stores the network there; the
 box tries it the next time it looks for one.

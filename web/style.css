@@ -138,14 +138,18 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
 .portal-url .value { color: var(--heather-d); }
 .portal .note a, #wifi-addr a { color: var(--heather-d); }  /* an address is a link */
 /* Whatever the page offers to tap carries a line under it, as the tabs and the pickers do: a question is answered by
-   two underlined words, the one that acts in the accent, cancel in the text colour. Colour and the line are set by the
-   id rules alone - an id with a type (`#ask a`) outranks a bare id (`#ask-cancel`) and would colour both the same. */
-#ask a, #to-network-ask a, #usb-ask a, #setup-link { padding-bottom: calc(10 * var(--u));
-  border-bottom: calc(3 * var(--u)) solid currentColor; }
+   two underlined words, the one that acts in the accent, cancel in the text colour, and a word inside a row or a
+   message gets the same line. Padding, not `text-underline-offset`, holds the line off the word, so the gap is the
+   same whatever its size. The answers are named one by one: a selector with a tag (`#to-network-ask a`) would also
+   catch the address in that sentence, and outrank the bare ids that set the colour. */
+#ask-go, #ask-cancel, #to-network-go, #to-network-cancel, #usb-ask-go, #usb-ask-cancel,
+#setup-link, #wifi-addr-local, #to-network-url, #wifi-msg a, #wifi-scan span, #to-network span {
+  padding-bottom: calc(10 * var(--u)); border-bottom: calc(3 * var(--u)) solid currentColor; }
 #ask-go, #to-network-go, #usb-ask-go, #setup-link { color: var(--ac); }
 #ask-go, #to-network-go, #usb-ask-go { margin-right: calc(24 * var(--u)); }
 #ask-cancel, #to-network-cancel, #usb-ask-cancel { color: var(--n); }
-#ask a:active, #to-network-ask a:active, #usb-ask a:active, #setup-link:active { opacity: .6; }
+#ask a:active, #to-network-ask a:active, #usb-ask a:active, #setup-link:active,
+#wifi-msg a:active, #wifi-scan:active, #to-network:active { opacity: .6; }
 
 /* the wifi page: one scan action above the list of what it finds */
 #wifi-scan, #to-network { width: auto; height: calc(76 * var(--u)); gap: calc(30 * var(--u));
@@ -159,12 +163,7 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
 #wifi-msg.good { color: var(--fir-d); opacity: 1; }
 #wifi-msg.bad { color: var(--salmon-d); opacity: 1; }
 #wifi-msg a { color: var(--ac); }
-/* The other taps sit inside rows - a glyph beside the word, an address beside the copy icon, a link in a message - so
-   the line runs under the word itself instead of under the row, and says "this one" the same way the answers above do.
-   A name in a scan list carries no line: the row is the target, and a list of them read as a list. */
-#wifi-addr-local, #to-network-url, #wifi-msg a, #wifi-scan span, #to-network span {
-  text-decoration: underline; text-decoration-thickness: calc(3 * var(--u));
-  text-underline-offset: calc(7 * var(--u)); }
+/* A name in a scan list carries no line: the row is the target, and a list of them reads as a list. */
 #w-ssid.busy, #w-pass.busy, #add-net.busy, #wifi-scan.busy, #found.busy, #to-network.busy {
   pointer-events: none; opacity: .3;
 }
@@ -213,12 +212,12 @@ main { padding: calc(60 * var(--u)) calc(120 * var(--u)) calc(60 * var(--u)); ma
   .list li { height: 52px; font-size: 18px; gap: 12px; justify-content: space-between; }
   .list li > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #found a, #ble-found a { display: flex; align-items: center; flex: 1; min-height: 44px; }
-  #wifi-addr-local, #to-network-url, #wifi-msg a, #wifi-scan span, #to-network span {
-    text-decoration-thickness: 2px; text-underline-offset: 4px; }
 
   .note { min-height: 20px; }
-  #wifi-msg a { padding: 10px 4px; }
-  #ask a, #to-network-ask a, #usb-ask a, #setup-link { padding: 14px 0 11px; border-bottom-width: 2px; }
+  #ask-go, #ask-cancel, #to-network-go, #to-network-cancel, #usb-ask-go, #usb-ask-cancel, #setup-link {
+    padding: 14px 0 11px; border-bottom-width: 2px; }
+  #wifi-addr-local, #to-network-url, #wifi-msg a, #wifi-scan span, #to-network span {
+    padding-bottom: 11px; border-bottom-width: 2px; }
   #ask-go, #to-network-go, #usb-ask-go { margin-right: 14px; }
 
   .facts { gap: 8px 20px; margin-bottom: 28px; }

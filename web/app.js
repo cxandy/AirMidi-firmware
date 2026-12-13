@@ -824,13 +824,8 @@ function wifiTryJoined(ssid, ip) {
     return;
   }
   // In setup this page is the box's only way in, and leaving closes the access point under the phone. So it stays
-  // put until the tap that leaves: no countdown, no page that dies while it is being read.
-  const note = `joined ${ssid} (${ip}); saved. still in setup · `;
-  const el = wifiMsg(note, "good");
-  const go = document.createElement("a");
-  go.textContent = "switch to wi-fi when you are ready";
-  go.onclick = switchToNetwork;
-  el.appendChild(go);
+  // put, and the `leave setup and use wi-fi` row above is the one way out: this message only reports the save.
+  wifiMsg(`joined ${ssid} (${ip}); saved. still in setup`, "good");
 }
 
 // The phone app's pair of endpoints: try once from the box's radio, store only if it joins. The access point
