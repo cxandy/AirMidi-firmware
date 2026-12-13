@@ -122,7 +122,9 @@ function renderStatus() {
   document.title = s.name;
   renderMeters();
   const b = s.battery;
-  tile($("#t-batt"), "batt", b.usb ? "usb" : b.pct, b.usb ? 1 : b.pct / 100);
+  const hasBatt = b.present !== false;  // a board without a cell has no gauge to show
+  $("#t-batt").hidden = !hasBatt;
+  if (hasBatt) tile($("#t-batt"), "batt", b.usb ? "usb" : b.pct, b.usb ? 1 : b.pct / 100);
   const rssi = s.wifi.rssi;
   tile($("#t-signal"), "wifi", rssi ? rssi : "off", rssi ? (rssi + 100) / 70 : 0);
   renderLinks();

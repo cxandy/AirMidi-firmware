@@ -129,6 +129,7 @@ static api_reply_t get_status(const req_t *q) {
     cJSON_AddNumberToObject(w, "rssi", net_rssi());
 
     cJSON *b = cJSON_AddObjectToObject(r, "battery");
+    cJSON_AddBoolToObject(b, "present", board()->batt_adc_channel >= 0);
     cJSON_AddBoolToObject(b, "usb", power_on_usb());
     cJSON_AddNumberToObject(b, "mv", power_cell_mv());
     cJSON_AddNumberToObject(b, "pct", power_percent());
