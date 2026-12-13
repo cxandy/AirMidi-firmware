@@ -437,7 +437,9 @@ static void print_status(void) {
             (unsigned long)en.tx_failed, esp_err_to_name(en.last_tx_error));
         printf("espnow: unicast acknowledged %lu, not %lu\n", (unsigned long)en.tx_acked, (unsigned long)en.tx_unacked);
     }
-    if (power_on_usb())
+    if (board()->batt_adc_channel < 0)
+        printf("battery: none; ");
+    else if (power_on_usb())
         printf("battery: switch off, on USB power; ");
     else
         printf("battery %lu mV (%d %%)%s; ", (unsigned long)power_cell_mv(), power_percent(),
