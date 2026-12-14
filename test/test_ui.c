@@ -136,7 +136,12 @@ static void test_led_patterns_duty(void) {
     TEST_ASSERT_EQUAL(300, lit_ms(LED_ADVERTISING, 0, 3000, 0));
     TEST_ASSERT_EQUAL(3000, lit_ms(LED_CONNECTED, 1000, 3000, 0));
     TEST_ASSERT_EQUAL(1500, lit_ms(LED_WIFI_JOINING, 0, 3000, 0));
-    TEST_ASSERT_EQUAL(400, lit_ms(LED_SETUP, 0, 3000, 0));
+    // setup: breathing pulse (0 at edges, max mid-cycle)
+    TEST_ASSERT_EQUAL(0, led_brightness(LED_SETUP, 0, 0));
+    TEST_ASSERT_EQUAL(255, led_brightness(LED_SETUP, 750, 0));
+    TEST_ASSERT_TRUE(led_brightness(LED_SETUP, 375, 0) > 100);
+    TEST_ASSERT_TRUE(led_brightness(LED_SETUP, 375, 0) < 150);
+    TEST_ASSERT_TRUE(led_brightness(LED_SETUP, 1125, 0) > 100);
     TEST_ASSERT_EQUAL(360, lit_ms(LED_LOW_BATTERY, 0, 4000, 0));
     TEST_ASSERT_EQUAL(1500, lit_ms(LED_OTA, 0, 3000, 0));
 }
@@ -194,7 +199,13 @@ static void test_panel_mode_leds(void) {
     TEST_ASSERT_EQUAL(255, lv[PANEL_NET]);
     ps.net = PANEL_NET_AP;
     TEST_ASSERT_EQUAL(0, panel_lit_ms(PANEL_NET, 2000, 3000));
-    TEST_ASSERT_EQUAL(400, panel_lit_ms(PANEL_STP, 2000, 3000));  // the access point: double flash
+    // setup (AP): breathing pulse on STP
+    panel_leds(&ps, 0, lv);
+    TEST_ASSERT_EQUAL(0, lv[PANEL_STP]);
+    panel_leds(&ps, 750, lv);
+    TEST_ASSERT_EQUAL(255, lv[PANEL_STP]);
+    panel_leds(&ps, 375, lv);
+    TEST_ASSERT_TRUE(lv[PANEL_STP] > 100 && lv[PANEL_STP] < 150);
 }
 
 static void test_panel_results_then_back(void) {
