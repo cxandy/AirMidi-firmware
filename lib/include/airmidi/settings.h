@@ -43,8 +43,8 @@ typedef struct {
     // otherwise the name it advertises or its address.
     char ble_device[SETTINGS_DEVICE_MAX + 1];
     char espnow_group[SETTINGS_GROUP_MAX + 1];
-    trs_type_t trs_out;         // MIDI OUT's wiring: A or B (AUTO only on a board that can tell)
-    int8_t wifi_tx_qdbm;        // Wi-Fi max TX power in 0.25 dBm units; 0 = board default
+    trs_type_t trs_out;   // MIDI OUT's wiring: A or B (AUTO only on a board that can tell)
+    int8_t wifi_tx_qdbm;  // Wi-Fi max TX power in 0.25 dBm units; 0 = board default
 } settings_t;
 
 // Defaults; the name ends in the last two bytes of the MAC address so two boxes in one room differ.

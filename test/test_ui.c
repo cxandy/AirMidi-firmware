@@ -200,11 +200,11 @@ static void test_panel_mode_leds(void) {
     ps.net = PANEL_NET_AP;
     TEST_ASSERT_EQUAL(0, panel_lit_ms(PANEL_NET, 2000, 3000));
     // setup (AP): breathing pulse on STP
-    panel_leds(&ps, 0, lv);
+    panel_leds(&ps, 1500, lv);
     TEST_ASSERT_EQUAL(0, lv[PANEL_STP]);
-    panel_leds(&ps, 750, lv);
+    panel_leds(&ps, 2250, lv);
     TEST_ASSERT_EQUAL(255, lv[PANEL_STP]);
-    panel_leds(&ps, 375, lv);
+    panel_leds(&ps, 1875, lv);
     TEST_ASSERT_TRUE(lv[PANEL_STP] > 100 && lv[PANEL_STP] < 150);
 }
 
