@@ -71,23 +71,35 @@ static bool flashes(uint32_t now, uint32_t period, int n, uint32_t on_ms, uint32
     return false;
 }
 
-bool led_level(led_state_t s, uint32_t now, uint32_t last_activity) {
+static uint8_t breath(uint32_t now, uint32_t period) {
+    uint32_t p = now % period;
+    uint32_t half = period / 2;
+    uint32_t x = p < half ? p : (period - p);  // 0..half
+    // simple ramp up/down, 0-255
+    return (uint8_t)(x * 255 / half);
+}
+
+uint8_t led_brightness(led_state_t s, uint32_t now, uint32_t last_activity) {
     switch (s) {
         case LED_ADVERTISING:
-            return flashes(now, 1000, 1, 100, 0);
+            return flashes(now, 1000, 1, 100, 0) ? 255 : 0;
         case LED_CONNECTED:
-            return !(last_activity && now - last_activity < LED_ACTIVITY_MS);
+            return (last_activity && now - last_activity < LED_ACTIVITY_MS) ? 0 : 255;
         case LED_WIFI_JOINING:
-            return now % 500 < 250;
+            return (now % 500 < 250) ? 255 : 0;
         case LED_SETUP:
-            return flashes(now, 1500, 2, 100, 150);
+            return breath(now, 1500);
         case LED_LOW_BATTERY:
-            return flashes(now, 2000, 3, 60, 120);
+            return flashes(now, 2000, 3, 60, 120) ? 255 : 0;
         case LED_OTA:
-            return now % 100 < 50;
+            return (now % 100 < 50) ? 255 : 0;
         default:
-            return false;
+            return 0;
     }
+}
+
+bool led_level(led_state_t s, uint32_t now, uint32_t last_activity) {
+    return led_brightness(s, now, last_activity) != 0;
 }
 
 // ---- panel ---------------------------------------------------------------------------------------------------
@@ -136,7 +148,7 @@ static uint8_t net_level(const panel_state_t *s, uint32_t now) {
 static uint8_t stp_level(const panel_state_t *s, uint32_t now) {
     if (s->scanning) return blink(now, 250, PANEL_DIM);
     if (s->scan_result && now - s->scan_at < PANEL_RESULT_MS) return result_level(s->scan_result, now - s->scan_at);
-    if (s->net == PANEL_NET_AP) return flashes(now, 1500, 2, 100, 150) ? ON : 0;
+    if (s->net == PANEL_NET_AP) return breath(now, 1500);
     return 0;
 }
 

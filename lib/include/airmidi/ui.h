@@ -51,7 +51,7 @@ typedef enum {  // highest priority last: the firmware shows the most important 
     LED_ADVERTISING,   // nothing connected: 100 ms flash every second
     LED_CONNECTED,     // on, with a short dark flicker on MIDI activity
     LED_WIFI_JOINING,  // 2 Hz blink
-    LED_SETUP,         // double flash every 1.5 s
+    LED_SETUP,         // breathing pulse
     LED_LOW_BATTERY,   // triple flash every 2 s
     LED_OTA,           // 10 Hz blink
 } led_state_t;
@@ -60,6 +60,7 @@ typedef enum {  // highest priority last: the firmware shows the most important 
 
 // LED level for a state at a time. last_activity_ms: when the last MIDI message passed (0 = never).
 bool led_level(led_state_t s, uint32_t now_ms, uint32_t last_activity_ms);
+uint8_t led_brightness(led_state_t s, uint32_t now_ms, uint32_t last_activity_ms);
 
 // ---- panel (rev B) -------------------------------------------------------------------------------------------
 // A button per mode with its LED over it (proto/airmidi_panel, "four leds, four buttons"): each LED shows its mode

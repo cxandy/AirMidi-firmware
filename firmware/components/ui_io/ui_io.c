@@ -10,6 +10,8 @@
 #include "freertos/FreeRTOS.h"
 
 #define PERIOD_US 10000
+#define LEDC_FREQ 4000
+#define LEDC_CH_SINGLE LEDC_CHANNEL_0
 
 static button_t buttons[PANEL_KEYS];
 static bool
@@ -31,7 +33,7 @@ static void panel_leds_init(const board_t *b) {
     ledc_timer_config_t t = {.speed_mode = LEDC_LOW_SPEED_MODE,
                              .duty_resolution = LEDC_TIMER_8_BIT,
                              .timer_num = LEDC_TIMER_0,
-                             .freq_hz = 2000,
+                             .freq_hz = LEDC_FREQ,
                              .clk_cfg = LEDC_USE_XTAL_CLK};
     ESP_ERROR_CHECK(ledc_timer_config(&t));
     for (int k = 0; k < PANEL_KEYS; k++) {
@@ -42,6 +44,21 @@ static void panel_leds_init(const board_t *b) {
                                    .duty = 0};
         ESP_ERROR_CHECK(ledc_channel_config(&c));
     }
+}
+
+static void single_led_init(const board_t *b) {
+    ledc_timer_config_t t = {.speed_mode = LEDC_LOW_SPEED_MODE,
+                             .duty_resolution = LEDC_TIMER_8_BIT,
+                             .timer_num = LEDC_TIMER_0,
+                             .freq_hz = LEDC_FREQ,
+                             .clk_cfg = LEDC_USE_XTAL_CLK};
+    ESP_ERROR_CHECK(ledc_timer_config(&t));
+    ledc_channel_config_t c = {.gpio_num = b->led,
+                               .speed_mode = LEDC_LOW_SPEED_MODE,
+                               .channel = LEDC_CH_SINGLE,
+                               .timer_sel = LEDC_TIMER_0,
+                               .duty = 0};
+    ESP_ERROR_CHECK(ledc_channel_config(&c));
 }
 
 static void panel_show(uint32_t now) {
@@ -78,8 +95,11 @@ static void tick(void *arg) {
     }
     if (b->panel)
         panel_show(now);
-    else if (b->led != GPIO_NUM_NC)
-        gpio_set_level(b->led, !dark && led_level(led, now, bus_last_activity_ms()));
+    else if (b->led != GPIO_NUM_NC) {
+        uint8_t v = dark ? 0 : led_brightness(led, now, bus_last_activity_ms());
+        ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CH_SINGLE, v);
+        ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CH_SINGLE);
+    }
 }
 
 void ui_start(void (*on_button)(int key, button_event_t ev)) {
@@ -94,9 +114,12 @@ void ui_start(void (*on_button)(int key, button_event_t ev)) {
         ESP_ERROR_CHECK(gpio_config(&in));
         panel_leds_init(b);
         sweep_from = now_ms();
-    } else if (b->button != GPIO_NUM_NC) {
-        n_buttons = 1;
-        pins[0] = b->button;  // board_init set it up
+    } else {
+        if (b->led != GPIO_NUM_NC) single_led_init(b);
+        if (b->button != GPIO_NUM_NC) {
+            n_buttons = 1;
+            pins[0] = b->button;  // board_init set it up
+        }
     }
     for (int k = 0; k < n_buttons; k++) {
         button_init(&buttons[k]);
