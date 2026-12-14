@@ -88,7 +88,7 @@ uint8_t led_brightness(led_state_t s, uint32_t now, uint32_t last_activity) {
         case LED_WIFI_JOINING:
             return (now % 500 < 250) ? 255 : 0;
         case LED_SETUP:
-            return breath(now, 2400);
+            return breath(now, 5000);
         case LED_LOW_BATTERY:
             return flashes(now, 2000, 3, 60, 120) ? 255 : 0;
         case LED_OTA:
@@ -148,7 +148,7 @@ static uint8_t net_level(const panel_state_t *s, uint32_t now) {
 static uint8_t stp_level(const panel_state_t *s, uint32_t now) {
     if (s->scanning) return blink(now, 250, PANEL_DIM);
     if (s->scan_result && now - s->scan_at < PANEL_RESULT_MS) return result_level(s->scan_result, now - s->scan_at);
-    if (s->net == PANEL_NET_AP) return breath(now, 2400);
+    if (s->net == PANEL_NET_AP) return breath(now, 5000);
     return 0;
 }
 
