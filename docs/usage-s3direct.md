@@ -33,7 +33,7 @@ AirMidi Direct 可以将不同接口的 MIDI 输入路由到其他可用输出�
 | Wi-Fi 频段 | 2.4 GHz |
 | Wi-Fi 发射功率 | 中档，约 15 dBm |
 | DC 电源接口 | 5.5 × 2.1 mm，两个并联接口 |
-| DC 输入电压 | 9–12 V |
+| DC 输入电压 | 6–12 V |
 | 电池 | 不内置电池 |
 | 状态指示 | 蓝色 LED |
 | 操作按键 | 按钮 |
@@ -42,7 +42,7 @@ AirMidi Direct 可以将不同接口的 MIDI 输入路由到其他可用输出�
 **包装内容**
 
 - AirMidi Direct 设备
-- 双公头 DC 连接线
+- 双公头 DC 插头
 
 DC 电源适配器、USB 线及其他 MIDI 转接线不包含在产品内。
 
@@ -66,7 +66,7 @@ USB-C 接口有两种工作方式：
 
 - AirMidi Direct 作为 USB 主机识别外接 MIDI 设备。
 - USB-C 接口不再作为电脑 USB MIDI 设备使用。
-- 此模式下必须通过 DC 接口为 AirMidi Direct 提供 9–12 V 电源。
+- 此模式下必须通过 DC 接口为 AirMidi Direct 提供 6–12 V 电源。
 
 推荐使用 USB-C 转 USB-A OTG 转接线连接 USB MIDI 键盘。C-to-C 直连 USB-C 键盘多数情况下可用，但设备不进行 USB-C 角色协商，不能保证所有键盘都兼容。不要使用 C-to-C 线将 AirMidi Direct 连接到电脑。
 
@@ -74,7 +74,7 @@ USB-C 接口有两种工作方式：
 
 设备有两个 5.5 × 2.1 mm DC 母座，内部并联。
 
-- 任意一个接口都可以接入 9–12 V 直流电源。
+- 任意一个接口都可以接入 6–12 V 直流电源。
 - 两个接口可以用于电源直通。
 - 两个接口只能接入一路电源，不能同时连接两个独立电源。
 - DC 输入不区分正负极性。
@@ -85,7 +85,7 @@ USB-C 接口有两种工作方式：
 如果需要同时给 AirMidi Direct 和键盘供电：
 
 1. 将键盘原装电源适配器插入 AirMidi Direct 的一个 DC 接口。
-2. 使用随附的双公头 DC 线，将另一个 DC 接口连接到键盘的电源输入。
+2. 使用随附的双公头 DC 插头，将另一个 DC 接口连接到键盘的电源输入。
 3. 键盘和 AirMidi Direct 即可共用这一路电源。
 
 使用电源直通时，必须确认电源适配器的电压、极性和额定电流符合键盘或电钢琴的要求。不要仅根据接口尺寸判断电源是否兼容。
@@ -443,7 +443,7 @@ AirMidi Direct 可以直接连接支持 USB MIDI 1.0 的键盘或电钢琴，不
 使用 USB Host 模式时：
 
 1. 使用 USB-C 转 USB-A OTG 转接线连接 USB MIDI 键盘。
-2. 使用 9–12 V DC 电源给 AirMidi Direct 供电。
+2. 使用 6–12 V DC 电源给 AirMidi Direct 供电。
 3. 启动设备并等待 USB MIDI 键盘被识别。
 
 Host 模式下，USB-C 接口连接的是外接键盘，不是电脑供电接口。必须使用 DC 接口为 AirMidi Direct 供电。
@@ -560,7 +560,7 @@ Wi-Fi 扫描只在 Setup 模式下提供。正常连接 Wi-Fi 时，设备正在
 
 - 键盘支持 USB MIDI 1.0。
 - 使用正确的 OTG 转接线。
-- AirMidi Direct 已通过 DC 接口接入 9–12 V 电源。
+- AirMidi Direct 已通过 DC 接口接入 6–12 V 电源。
 - 键盘已正常启动。
 
 如果键盘启动较慢，可以在 Settings 页面将 USB Role 设置为 `usb host`，让设备启动后持续等待键盘。
